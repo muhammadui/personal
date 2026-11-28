@@ -15,6 +15,8 @@ export default function StorageTest() {
     runSpike()
       .then((r) => {
         console.log(`[spike] RESULT ${Platform.OS} ${JSON.stringify(r)}`)
+        // Short lines too: the iOS system log cuts long messages.
+        for (const x of r.timings) console.log(`[spike-timing] ${Platform.OS} ${x.ms} ms ${x.name}`)
         if (alive) setReport(r)
       })
       .catch((e: unknown) => {
