@@ -46,7 +46,7 @@ export function prehash(password: string): string {
 
 export type TestServer = ReturnType<typeof createTestServer>
 
-export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: boolean } = {}) {
+export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: boolean; routeRateLimit?: (key: string) => Promise<boolean> } = {}) {
   const db: Db = createDb(APP_DB_URL, { max: 4 })
   const emails: EmailMessage[] = []
   const hub = new FakeHub()
@@ -71,6 +71,8 @@ export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: b
     vapidPublicKey: "test-vapid",
     cachedUserId: (headers) => userIdFromCookieCache(headers, secret, APP_URL),
     defer: (p) => void deferred.push(p),
+    appUrl: APP_URL,
+    ...(opts.routeRateLimit ? { rateLimit: opts.routeRateLimit } : {}),
   }))
 
   async function request(path: string, init: RequestInit & { cookie?: string } = {}) {

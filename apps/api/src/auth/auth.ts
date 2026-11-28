@@ -29,6 +29,7 @@ export async function deleteUserData(sql: Db["sql"], userId: string): Promise<vo
     await tx`DELETE FROM doc_updates WHERE user_id = ${userId}`
     await tx`DELETE FROM mutations WHERE user_id = ${userId}`
     await tx`DELETE FROM user_sync_state WHERE user_id = ${userId}`
+    await tx`DELETE FROM calendar_feeds WHERE user_id = ${userId}`
   })
 }
 
