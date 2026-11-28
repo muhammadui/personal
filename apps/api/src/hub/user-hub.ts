@@ -1,11 +1,12 @@
 import { DurableObject } from "cloudflare:workers"
-import type { PulledRecord } from "@personal/core"
+import type { NativePushTokenInput, PulledRecord } from "@personal/core"
 import type { PushSubscriptionInput } from "../app"
+import type { TokenCache } from "../push/jwt"
+import { sendNativePush, type NativePushEnv, type StoredNativeToken } from "../push/native"
 import { sendPush, type StoredSubscription } from "../push/send"
-import { alertBody } from "@personal/core"
-import { collectDue, formatTime, initialNextAt, nextAlarmAt, reminderFromRecord, type HubReminder } from "./schedule"
+import { alertContent, collectDue, initialNextAt, nextAlarmAt, reminderFromRecord, type HubReminder } from "./schedule"
 
-export type HubEnv = {
+export type HubEnv = NativePushEnv & {
   VAPID_PRIVATE_JWK?: string
   VAPID_SUBJECT?: string
 }
@@ -28,7 +29,21 @@ export class UserHub extends DurableObject<HubEnv> {
       CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS acks (occurrence_id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS sent (occurrence_id TEXT PRIMARY KEY, sent_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS native_tokens (token TEXT PRIMARY KEY, platform TEXT NOT NULL, device_id TEXT NOT NULL, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS credentials (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);
     `)
+  }
+
+  /** APNs provider token and FCM access token, kept until shortly before they expire. */
+  private readonly credentials: TokenCache = {
+    get: (key, now) =>
+      this.sql.exec<{ value: string }>("SELECT value FROM credentials WHERE key = ? AND expires_at > ?", key, now).toArray()[0]?.value ?? null,
+    set: (key, value, expiresAt) => {
+      this.sql.exec("INSERT OR REPLACE INTO credentials (key, value, expires_at) VALUES (?, ?, ?)", key, value, expiresAt)
+    },
+    delete: (key) => {
+      this.sql.exec("DELETE FROM credentials WHERE key = ?", key)
+    },
   }
 
   // --- WebSocket pokes -----------------------------------------------------------------
@@ -109,6 +124,22 @@ export class UserHub extends DurableObject<HubEnv> {
     this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint)
   }
 
+  /** A device has one native token: a new token replaces the device's old one. */
+  async registerNativeToken(input: NativePushTokenInput): Promise<void> {
+    this.sql.exec("DELETE FROM native_tokens WHERE device_id = ? AND token != ?", input.deviceId, input.token)
+    this.sql.exec(
+      "INSERT OR REPLACE INTO native_tokens (token, platform, device_id, created_at) VALUES (?, ?, ?, ?)",
+      input.token,
+      input.platform,
+      input.deviceId,
+      Date.now(),
+    )
+  }
+
+  async unregisterNativeToken(token: string): Promise<void> {
+    this.sql.exec("DELETE FROM native_tokens WHERE token = ?", token)
+  }
+
   /** Account deleted: forget everything this object holds. */
   async wipe(): Promise<void> {
     for (const ws of this.ctx.getWebSockets()) ws.close(1000, "account deleted")
@@ -126,21 +157,28 @@ export class UserHub extends DurableObject<HubEnv> {
     const { due, updated } = collectDue(reminders, acked, sent, now)
     for (const r of updated) this.sql.exec("UPDATE reminders SET json = ? WHERE id = ?", JSON.stringify(r), r.id)
 
-    if (due.length > 0 && this.env.VAPID_PRIVATE_JWK) {
-      const subs = this.sql.exec<StoredSubscription>("SELECT endpoint, p256dh, auth FROM subs").toArray()
+    if (due.length > 0) {
+      const vapidJwk = this.env.VAPID_PRIVATE_JWK
+      let subs = vapidJwk ? this.sql.exec<StoredSubscription>("SELECT endpoint, p256dh, auth FROM subs").toArray() : []
+      let natives = this.sql.exec<StoredNativeToken>("SELECT token, platform FROM native_tokens").toArray()
       for (const d of due) {
-        const result = await sendPush(
-          subs,
-          {
-            title: d.reminder.title,
-            body: [alertBody(d.offsetMin, formatTime(d.fireAt, d.reminder.timezone)), d.reminder.body].filter(Boolean).join("\n").slice(0, 1000),
-            url: `/reminders/${d.occurrenceId}?reminder=${d.reminder.id}&at=${encodeURIComponent(d.fireAt)}`,
-            // A new tag per alert, so every early alert and repeat makes a sound.
-            tag: d.alertKey,
-          },
-          { privateJwk: this.env.VAPID_PRIVATE_JWK, subject: this.env.VAPID_SUBJECT ?? "mailto:muhammadbniu@gmail.com" },
-        )
-        for (const endpoint of result.gone) this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint)
+        const content = alertContent(d)
+        const [web, native] = await Promise.all([
+          vapidJwk && subs.length
+            ? sendPush(
+                subs,
+                // A new tag per alert, so every early alert and repeat makes a sound.
+                { title: content.title, body: content.body, url: content.url, tag: content.alertKey },
+                { privateJwk: vapidJwk, subject: this.env.VAPID_SUBJECT ?? "mailto:muhammadbniu@gmail.com" },
+              )
+            : null,
+          natives.length ? sendNativePush(natives, content, this.env, { cache: this.credentials }) : null,
+        ])
+        for (const endpoint of web?.gone ?? []) this.sql.exec("DELETE FROM subs WHERE endpoint = ?", endpoint)
+        for (const token of native?.gone ?? []) this.sql.exec("DELETE FROM native_tokens WHERE token = ?", token)
+        // Do not send the next alert in this batch to a token that just came back dead.
+        if (web?.gone.length) subs = subs.filter((s) => !web.gone.includes(s.endpoint))
+        if (native?.gone.length) natives = natives.filter((t) => !native.gone.includes(t.token))
         this.sql.exec("INSERT OR IGNORE INTO sent (occurrence_id, sent_at) VALUES (?, ?)", d.alertKey, now)
       }
     }

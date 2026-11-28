@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import type { PulledRecord } from "@personal/core"
+import type { NativePushTokenInput, PulledRecord } from "@personal/core"
 import { createApp, type Hub, type PushSubscriptionInput } from "../src/app"
 import { createAuth, userIdFromCookieCache } from "../src/auth/auth"
 import { createDb, type Db } from "../src/db/client"
@@ -21,6 +21,14 @@ export class FakeHub implements Hub {
   }
   async unsubscribe(userId: string, endpoint: string) {
     this.subs = this.subs.filter((s) => !(s.userId === userId && s.input.subscription.endpoint === endpoint))
+  }
+  nativeTokens: { userId: string; input: NativePushTokenInput }[] = []
+  async registerNativeToken(userId: string, input: NativePushTokenInput) {
+    this.nativeTokens = this.nativeTokens.filter((t) => !(t.userId === userId && t.input.deviceId === input.deviceId))
+    this.nativeTokens.push({ userId, input })
+  }
+  async unregisterNativeToken(userId: string, token: string) {
+    this.nativeTokens = this.nativeTokens.filter((t) => !(t.userId === userId && t.input.token === token))
   }
   wiped: string[] = []
   async wipe(userId: string) {

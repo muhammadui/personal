@@ -19,6 +19,15 @@ export type WorkerEnv = {
   VAPID_PUBLIC_KEY?: string
   VAPID_PRIVATE_JWK?: string
   VAPID_SUBJECT?: string
+  /** Native push to iPhones (APNs token auth). Missing: skipped. See docs/reminders.md. */
+  APNS_KEY_ID?: string
+  APNS_TEAM_ID?: string
+  APNS_PRIVATE_KEY_P8?: string
+  APNS_BUNDLE_ID?: string
+  /** "sandbox" for development builds, "production" (default) for TestFlight and App Store. */
+  APNS_ENV?: string
+  /** Native push to Android: the Firebase service account key file (JSON). Missing: skipped. */
+  FCM_SERVICE_ACCOUNT_JSON?: string
   DEV_TRUSTED_ORIGINS?: string
   /** Local development only: "off" disables auth rate limiting. */
   AUTH_RATE_LIMIT?: string
@@ -30,6 +39,8 @@ function hubFor(env: WorkerEnv): Hub {
     afterPush: (userId, info) => stub(userId).afterPush(info),
     subscribe: (userId, input) => stub(userId).subscribe(input),
     unsubscribe: (userId, endpoint) => stub(userId).unsubscribe(endpoint),
+    registerNativeToken: (userId, input) => stub(userId).registerNativeToken(input),
+    unregisterNativeToken: (userId, token) => stub(userId).unregisterNativeToken(token),
     websocket: (userId, request) => stub(userId).fetch(request),
     wipe: (userId) => stub(userId).wipe(),
   }
