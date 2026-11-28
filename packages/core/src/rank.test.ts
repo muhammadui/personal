@@ -2,7 +2,7 @@ import fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { compareRanked, isRank, rankBetween, RANK_DIGITS, spreadRanks } from "./rank"
 
-const RUNS = Number(process.env.CONVERGENCE_RUNS ?? 500)
+const RUNS = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CONVERGENCE_RUNS ?? 500)
 const rankArb = fc.stringMatching(/^[0-9A-Za-z]{0,20}[1-9A-Za-z]$/)
 
 describe("rank (fractional index)", () => {

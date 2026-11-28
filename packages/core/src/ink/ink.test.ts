@@ -22,7 +22,7 @@ import {
   type StrokeV1,
 } from "."
 
-const RUNS = Number(process.env.CONVERGENCE_RUNS ?? 500)
+const RUNS = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CONVERGENCE_RUNS ?? 500)
 
 const coord = fc.double({ min: -1_000_000, max: 1_000_000, noNaN: true, noDefaultInfinity: true })
 const toolArb = fc.constantFrom(...(Object.keys(STROKE_TOOLS) as StrokeTool[]))
