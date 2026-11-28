@@ -238,3 +238,104 @@ Each phase ends with something you can install and test.
    - the locked-note recovery key;
    - quiet hours;
    - passkeys.
+
+---
+
+## Part 3: what we can learn from Goodnotes
+
+The owner liked goodnotes.com (28 Nov 2026). I read 17 of its pages and listed every feature it advertises. Below is what fits Personal, how we'd build it for $0, and what we deliberately leave out.
+
+Goodnotes is built around **handwriting on a tablet**. Personal today is built around **typed notes, tasks and reminders**. Adding handwriting is the biggest step: it's the Phase 2 "rich notes" work already in the roadmap, done the Goodnotes way.
+
+### The big idea: handwritten notebooks
+
+| Feature (Goodnotes) | How we'd do it | Priority | Size |
+|---|---|---|---|
+| **Handwritten notebooks with pages** (pen, highlighter, eraser, colours, thickness) | A new note kind, "notebook": pages of ink strokes. Strokes are stored in the note's Yjs document, so ink from two offline devices merges like text does today, and it syncs, locks and goes to Trash like any note. Drawn with `perfect-freehand` on the web and Skia in the phone app. | Must (if you want handwriting) | L |
+| **Apple Pencil / S Pen / Windows pen** with pressure and palm rejection | Pressure from the pen on every platform; finger touches ignored while a pen is in use | Must | M |
+| **Paper styles:** blank, lined, grid, dotted, Cornell, planner pages | Built-in page backgrounds, chosen per notebook or per page | Rec. | S |
+| **Lasso:** select ink to move, resize, recolour, copy | Selection tool on the ink layer | Rec. | M |
+| **Scribble to erase, circle to select** (gestures) | Gesture detection on strokes | Nice | M |
+| **Shape tidy-up:** a rough circle, line or box becomes a clean one | Simple shape fitting in our own code, no service needed | Rec. | S |
+| **Ruler / straight lines** | Hold the pen still at the end of a stroke to straighten it | Nice | S |
+| **Bookmarks and page thumbnails** | Page strip with bookmark flags | Rec. | S |
+| **Covers and coloured tabs for notebooks** | Cover colours from our design tokens | Nice | S |
+| **Mix typing and handwriting** | Text boxes on a page, and typed notes that can embed a drawing | Rec. | M |
+| **Stickers and images on pages** | Images placed on the page (needs file storage, Phase 2) | Nice | M |
+
+### Finding handwriting (search and recognition)
+
+| Feature | How we'd do it, $0 | Priority | Size |
+|---|---|---|---|
+| **Search your handwriting** | The phone recognises handwriting **on the device**: Google's free ML Kit Digital Ink on Android, Apple's Vision on iPhone and iPad. The recognised text is saved with the note and synced, so search works everywhere, the web included. No server, no cost, nothing leaves the device. | Rec. | M |
+| **Convert handwriting to typed text** | The same recognition, with a "Convert" button on a selection | Rec. | S |
+| **Locked notebooks** | Ink is encrypted like locked notes today. Recognition runs only after unlocking. | Must | S |
+
+### PDFs and documents
+
+| Feature | How we'd do it | Priority | Size |
+|---|---|---|---|
+| **Import a PDF and write on it** (highlight, notes in the margin, sign) | PDF pages become the notebook's page backgrounds (pdf.js on the web, native PDF view on phones); ink on top as above | Rec. | L |
+| **Import photos as pages** | Same, with images | Rec. | S (after PDFs) |
+| **Export with your ink** (PDF, with no watermark) | Render pages plus ink to PDF on the device | Rec. | M |
+
+All of these need **file storage**, the Phase 2 attachments work. Cloudflare R2 has a free tier (10 GB); setting it up needs your OK, because it's a new service on your account.
+
+### Audio
+
+| Feature | How we'd do it | Priority | Size |
+|---|---|---|---|
+| **Record audio while you write, then tap the ink to hear that moment** | Record on the device; each stroke stores the recording time; playback jumps to it | Nice | M |
+| **Transcribe the recording** | On the phone: the system's own speech recognition, free and on the device. On the web: Cloudflare Workers AI's speech model, within its free daily allowance. | Nice | M |
+| **Playback speed, skip silences** | Standard player controls | Nice | S |
+
+### AI helpers (optional, private)
+
+Goodnotes charges for these. We can run them on **Cloudflare Workers AI's free daily allowance**, with a daily cap so it stays $0. I'll check the exact allowance before building.
+- **Opt-in only.**
+- **Locked notes are never sent.**
+- **Nothing is used for training.**
+
+| Feature | Priority | Size |
+|---|---|---|
+| **Ask your notes** ("when is the electricity bill due?") | Nice | M |
+| **Summarise a long note or a recording** | Nice | S |
+| **Quiz or flashcards from a note** (study) | Nice | M |
+| **Turn a messy note into tasks:** pick out action items and add them to a list | Rec. | S |
+
+### Meetings and calendar
+
+| Feature | How we'd do it | Priority | Size |
+|---|---|---|---|
+| **A note for each meeting,** with title, time and attendees filled in | The phone app reads the phone's calendar directly (with your permission; no Google setup). A "Meeting note" button sits on Today next to upcoming events. | Rec. | S |
+| **Action items become tasks with reminders** | Ties into the AI helper above, or a checklist → task button | Rec. | S |
+
+### Everyday comfort
+
+| Feature | How we'd do it | Priority | Size |
+|---|---|---|---|
+| **Quick note:** one tap opens a new blank note, file it later | A home-screen widget and app shortcut on phones, the global shortcut on desktop (Cmd+Shift+Space already opens quick add) | Rec. | S |
+| **Presentation mode:** show a note or notebook full screen | Full-screen page view with swipe between pages | Nice | S |
+| **Infinite whiteboard** for mind maps and diagrams | A notebook with one endless page; same ink engine | Nice | M |
+| **Templates:** planner, weekly review, meeting, journal | Built-in templates (typed and paper) | Rec. | S |
+| **Share a read-only link to one note** | Later: shared notes are Phase 3, because they change the privacy model | Later | L |
+
+### What we deliberately leave out
+- **Marketplace, paid tiers, watermarks:** Personal is free and open source.
+- **Teams, SSO, admin console, classroom tools:** built for companies and schools, not a personal app.
+- **Real-time co-editing with other people:** our notes already merge between your own devices. Sharing with others is Phase 3.
+- **Image generation:** costs money, little use here.
+
+### Suggested order
+Each step works on its own.
+1. **Notebooks with ink** (pages, pens, paper styles, pressure, palm rejection), on web, phone and desktop. It syncs, merges, locks and goes to Trash like any note.
+2. **Handwriting search** (recognition on the phone) and shape tidy-up.
+3. **Lasso, bookmarks, page thumbnails, covers, templates, quick note widget.**
+4. **PDF and photo import with annotation, and PDF export** (needs file storage).
+5. **Audio with tap-to-replay, then transcription.**
+6. **AI helpers** (opt-in, capped at the free allowance) and meeting notes from the phone's calendar.
+
+### Things I'll ask before building
+- **Notebooks change the data model:** a new note kind with pages. I'll write that plan and get your OK first.
+- **File storage on Cloudflare R2** is a new free service on your account.
+- **AI helpers send note text to Cloudflare's AI service.** It's opt-in, but it's still your notes leaving your devices.
