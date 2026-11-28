@@ -4,12 +4,15 @@
 //! and keeps its data the same way the browser does: in the platform webview's own storage
 //! (IndexedDB, the service worker cache and the session cookie), kept per app identifier.
 //! The shell adds what a browser tab cannot: a tray icon, a global quick-add shortcut, opening
-//! at login, native notifications and closing to the tray so reminders keep firing.
-//! See docs/desktop.md.
+//! at login, native notifications and closing to the tray so reminders keep firing, and it
+//! updates itself (updater.rs).
+//! See docs/desktop.md and docs/desktop-releasing.md.
 
+mod changelog;
 #[cfg(debug_assertions)]
 mod probe;
 mod site;
+mod updater;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -191,10 +194,19 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let quick_add = MenuItem::with_id(app, "quick-add", "Quick add", true, Some(QUICK_ADD_SHORTCUT))?;
     let at_login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let at_login = CheckMenuItem::with_id(app, "at-login", "Open at login", true, at_login_on, None::<&str>)?;
+    let check_updates = MenuItem::with_id(app, "check-updates", "Check for updates…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Personal", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
-        &[&open, &quick_add, &PredefinedMenuItem::separator(app)?, &at_login, &PredefinedMenuItem::separator(app)?, &quit],
+        &[
+            &open,
+            &quick_add,
+            &PredefinedMenuItem::separator(app)?,
+            &at_login,
+            &check_updates,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
     )?;
     let at_login_item = at_login.clone();
     let mut tray = TrayIconBuilder::with_id("tray")
@@ -214,6 +226,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
                 let _ = at_login_item.set_checked(auto.is_enabled().unwrap_or(false));
             }
+            "check-updates" => updater::check_now(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -239,6 +252,8 @@ pub fn run() {
         .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        // Used only by updater.rs, from Rust. No page has updater plugin permissions.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // Off until the person turns it on in the tray menu. The login item starts the app hidden.
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![HIDDEN_ARG])))
         .plugin(
@@ -251,13 +266,25 @@ pub fn run() {
                 .build(),
         )
         .manage(Arc::new(LoadState::default()))
-        .invoke_handler(tauri::generate_handler![notify, page_ready])
+        .invoke_handler(tauri::generate_handler![
+            notify,
+            page_ready,
+            updater::update_status,
+            updater::check_for_updates,
+            updater::download_update,
+            updater::install_update,
+            updater::open_changelog,
+            updater::close_update_window
+        ])
         .setup(move |app| {
             let handle = app.handle().clone();
             let hidden = std::env::args().any(|a| a == HIDDEN_ARG);
             build_main_window(&handle, !hidden)?;
             watch_load(&handle);
             build_tray(&handle)?;
+            handle.manage(updater::UpdaterState::new(&handle));
+            updater::start(&handle);
+            updater::on_start(&handle, !hidden);
             #[cfg(debug_assertions)]
             probe::start(&handle);
             // Another app may own the shortcut; the rest of the app works without it.

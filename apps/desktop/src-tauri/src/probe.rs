@@ -45,6 +45,13 @@ const COLLECT: &str = r#"(function () {
     .then(function () { window.__personalProbe = JSON.stringify(p); });
 })();"#;
 
+const UPDATE_COLLECT: &str = r##"JSON.stringify({ title: document.getElementById("title").textContent,
+  subtitle: document.getElementById("subtitle").textContent,
+  body: document.getElementById("body").innerText.replace(/\s+/g, " ").slice(0, 600),
+  error: document.getElementById("error").hidden ? null : document.getElementById("error").textContent,
+  buttons: Array.prototype.map.call(document.querySelectorAll("#actions button"), function (b) { return b.textContent; }),
+  dark: matchMedia("(prefers-color-scheme: dark)").matches })"##;
+
 pub fn start(app: &AppHandle) {
     if std::env::var("PERSONAL_DESKTOP_PROBE").ok().as_deref() != Some("1") {
         return;
@@ -70,6 +77,18 @@ pub fn start(app: &AppHandle) {
             }
             let _ = w.eval_with_callback("window.__personalProbe || null", |r| log::info!("probe: {r}"));
             let _ = w.eval(COLLECT);
+        }
+        // The update window (updater.rs): log what it shows. PERSONAL_DESKTOP_PROBE_UPDATE_SCRIPT:
+        // a file whose script runs once in that window (to press its buttons), then is removed.
+        if let Some(w) = app.get_webview_window(crate::updater::WINDOW) {
+            if let Ok(path) = std::env::var("PERSONAL_DESKTOP_PROBE_UPDATE_SCRIPT") {
+                if let Ok(js) = std::fs::read_to_string(&path) {
+                    let _ = std::fs::remove_file(&path);
+                    log::info!("probe: running {path} in the update window");
+                    let _ = w.eval(js);
+                }
+            }
+            let _ = w.eval_with_callback(UPDATE_COLLECT, |r| log::info!("probe update window: {r}"));
         }
     });
 }

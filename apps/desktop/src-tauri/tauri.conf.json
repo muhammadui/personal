@@ -12,7 +12,8 @@
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://notes.muhammadbniu.com",
       "capabilities": [
-        "site"
+        "site",
+        "update"
       ]
     }
   },
@@ -39,11 +40,26 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
       }
     },
     "linux": {
       "deb": {
         "depends": []
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REPLACE_WITH_THE_PUBLIC_KEY_FROM_pnpm_tauri_signer_generate",
+      "endpoints": [
+        "https://raw.githubusercontent.com/muhammadui/personal-desktop-releases/main/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

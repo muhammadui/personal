@@ -21,10 +21,15 @@ tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-log = "2"
+# Pinned to a minor version: requireSignedVersion needs 2.14 or newer.
+tauri-plugin-updater = "2.14.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
 log = "0.4"
+
+[dev-dependencies]
+base64 = "0.23"
 
 [profile.release]
 codegen-units = 1

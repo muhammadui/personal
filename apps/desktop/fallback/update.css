@@ -1,0 +1,243 @@
+/* The update window. Values from docs/design/tokens.json and docs/design/motion.md, as CSS
+   variables; the rules below use only the variables. */
+:root {
+  --canvas: #f7f8fc;
+  --surface: #ffffff;
+  --surface-sunken: #f1f2f8;
+  --line: #e4e6f0;
+  --line-control: #868ca6;
+  --ink: #12152b;
+  --ink-secondary: #33384f;
+  --ink-muted: #5b6078;
+  --ink-on-brand: #ffffff;
+  --brand-blue: #3640db;
+  --brand-blue-hover: #2a33b8;
+  --tint-blue: #eef0fd;
+  --text-accent: #3640db;
+  --warn-tint: #fdf1e4;
+  --warn-ink: #8a4a0b;
+  --radius-xs: 2px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --dur-instant: 80ms;
+  --dur-fast: 140ms;
+  --dur-slow: 280ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0b0e24;
+    --surface: #141838;
+    --surface-sunken: #1b2048;
+    --line: #272d5c;
+    --line-control: #6f76a3;
+    --ink: #f2f3fa;
+    --ink-secondary: #c9cce0;
+    --ink-muted: #a3a8c6;
+    --brand-blue: #4f58ec;
+    --brand-blue-hover: #6870f2;
+    --tint-blue: #1f2560;
+    --text-accent: #a9aff7;
+    --warn-tint: #3a2614;
+    --warn-ink: #f7c48e;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+}
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100%;
+  padding: var(--space-6);
+  background: var(--surface);
+}
+.head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--tint-blue);
+  color: var(--text-accent);
+}
+.icon svg {
+  width: 20px;
+  height: 20px;
+}
+.head-text {
+  min-width: 0;
+}
+h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+h2 {
+  margin: 0 0 var(--space-1);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.meta {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.meta:empty {
+  display: none;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.body section + section {
+  margin-top: var(--space-4);
+}
+ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+li + li {
+  margin-top: var(--space-1);
+}
+li::marker {
+  color: var(--ink-muted);
+}
+strong {
+  font-weight: 700;
+}
+.progress {
+  height: 6px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--line);
+  overflow: hidden;
+}
+.progress > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--brand-blue);
+  transition: width var(--dur-slow) var(--ease-standard);
+}
+.error {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.actions:empty {
+  display: none;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: 700 14px/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    transform var(--dur-instant) var(--ease-standard);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+.btn[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.btn-primary {
+  background: var(--brand-blue);
+  color: var(--ink-on-brand);
+}
+.btn-primary:hover {
+  background: var(--brand-blue-hover);
+}
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-control);
+}
+.btn-secondary:hover {
+  background: var(--surface-sunken);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--ink-secondary);
+}
+.btn-ghost:hover {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+.btn-ghost.push {
+  margin-right: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .progress > span {
+    transition: none;
+  }
+  .btn:active {
+    transform: none;
+  }
+}

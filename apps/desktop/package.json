@@ -8,7 +8,9 @@
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
-    "desktop:test": "cargo test --manifest-path src-tauri/Cargo.toml"
+    "desktop:test": "cargo test --manifest-path src-tauri/Cargo.toml && node --test scripts/release/release.test.mjs",
+    "desktop:lint": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "bump": "node scripts/bump-version.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"
