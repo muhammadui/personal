@@ -5,7 +5,7 @@ import { useSession } from "../../data/session"
 import { usePushNotifications } from "../../push/use-push"
 import { haptic, hapticsEnabled, setHapticsEnabled } from "../haptics"
 import { useSettings } from "../hooks/use-settings"
-import { saveSettings } from "./save-settings"
+import { saveSettings } from "@personal/client"
 
 const isIos = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent)
 

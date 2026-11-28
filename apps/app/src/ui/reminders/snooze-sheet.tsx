@@ -1,6 +1,6 @@
 import { Button, Sheet } from "@personal/ui"
 import { Check } from "lucide-react"
-import type { Stored } from "../../data/db"
+import type { Stored } from "@personal/client"
 import { useStore } from "../../data/session"
 import { useTimeZone } from "../hooks/use-time-zone"
 import { useToast } from "../shell/toast-provider"

@@ -1,5 +1,5 @@
 import * as Y from "yjs"
-import type { OpenNoteDoc } from "../../sync/note-docs"
+import type { OpenNoteDoc } from "@personal/client"
 
 /** Put typed text into a new note as its first paragraph, through the note's Y.Doc. */
 export async function insertFirstParagraph(handle: OpenNoteDoc, text: string): Promise<void> {

@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // DOM is here for types only (fetch, WebSocket, CryptoKey, IndexedDB), as in packages/core.
+  // Browser globals (window, document, navigator, localStorage, location) are banned outside
+  // src/browser.ts by the ESLint config.
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": [] },
+  "include": ["src", "vitest.config.ts"]
+}

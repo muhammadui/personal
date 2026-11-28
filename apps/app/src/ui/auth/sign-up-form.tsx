@@ -2,7 +2,7 @@ import { Button, Field, PasswordInput, TextInput } from "@personal/ui"
 import { useState, type FormEvent } from "react"
 import { useSessionContext } from "../../data/session"
 import { signUp } from "../../lib/auth-client"
-import { MIN_PASSWORD_LENGTH } from "../../lib/password"
+import { MIN_PASSWORD_LENGTH } from "@personal/client"
 import { markJustSignedUp } from "./signup-flag"
 
 type Props = { email: string; onEmailChange: (email: string) => void; onSignIn: () => void }

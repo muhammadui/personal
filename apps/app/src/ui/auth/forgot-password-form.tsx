@@ -2,7 +2,7 @@ import { Banner, Button, CodeInput, Field, PasswordInput, TextInput } from "@per
 import { Info, KeyRound, Mail } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { resetPassword, sendCode } from "../../lib/auth-client"
-import { MIN_PASSWORD_LENGTH } from "../../lib/password"
+import { MIN_PASSWORD_LENGTH } from "@personal/client"
 
 type Props = { email: string; onEmailChange: (email: string) => void; onDone: () => void; onCancel: () => void }
 

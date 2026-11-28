@@ -1,10 +1,7 @@
-import { newId, toDeviceId } from "@personal/core"
+import { deleteLocalData, openUserStore, startMaintenance, SyncEngine, type Store, type SyncStatus } from "@personal/client"
+import { browserDatabase, browserEnvironment, browserSocketOrigin } from "@personal/client/browser"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { authClient, currentUser, type AuthUser } from "../lib/auth-client"
-import { SyncEngine, type SyncStatus } from "../sync/engine"
-import { PersonalDb, deleteLocalData } from "./db"
-import { purgeLocalTombstones, updateWaitingNotice } from "./maintenance"
-import { Store } from "./store"
 
 const LAST_USER_KEY = "personal.user"
 
@@ -30,34 +27,15 @@ function readLastUser(): AuthUser | null {
 }
 
 async function openSession(user: AuthUser): Promise<Session> {
-  const db = new PersonalDb(user.id)
-  await db.open()
-  let deviceId = (await db.sync_state.get("device_id"))?.value as string | undefined
-  if (!deviceId) {
-    deviceId = toDeviceId(newId())
-    await db.sync_state.put({ key: "device_id", value: deviceId })
-  }
-  const store = new Store(db, deviceId)
-  const engine = new SyncEngine(store)
+  const store = await openUserStore(user.id, browserDatabase)
+  // Same origin as the API: cookies, relative URLs, and the page's host for the WebSocket.
+  const engine = new SyncEngine(store, { environment: browserEnvironment, socketOrigin: browserSocketOrigin() })
   engine.start()
   localStorage.setItem(LAST_USER_KEY, JSON.stringify(user))
   // Ask the browser not to evict local data (docs/sync.md "Storage persistence").
   void navigator.storage?.persist?.().catch(() => false)
-  const maintain = () => {
-    void updateWaitingNotice(store, navigator.onLine).catch((e: unknown) => console.error("Waiting notice failed", e))
-  }
-  void purgeLocalTombstones(store).catch((e: unknown) => console.error("Local purge failed", e))
-  const timer = setInterval(maintain, 60_000)
-  const unsubscribe = engine.subscribe(maintain)
-  return {
-    user,
-    store,
-    engine,
-    stopMaintenance: () => {
-      clearInterval(timer)
-      unsubscribe()
-    },
-  }
+  const stopMaintenance = startMaintenance(store, engine, browserEnvironment)
+  return { user, store, engine, stopMaintenance }
 }
 
 /**
@@ -118,7 +96,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       session.stopMaintenance()
       session.engine.stop()
       session.store.db.close()
-      await deleteLocalData(session.user.id)
+      await deleteLocalData(session.user.id, browserDatabase)
     }
     localStorage.removeItem(LAST_USER_KEY)
     current.current = null

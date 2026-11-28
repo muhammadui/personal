@@ -1,5 +1,4 @@
-import type { Stored } from "../../data/db"
-import { lists, openTasks } from "../../data/queries"
+import { lists, openTasks, type Stored } from "@personal/client"
 import { useStore } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
 

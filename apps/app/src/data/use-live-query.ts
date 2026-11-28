@@ -1,4 +1,4 @@
-import { liveQuery } from "dexie"
+import { liveQuery } from "@personal/client"
 import { useEffect, useState } from "react"
 
 /**

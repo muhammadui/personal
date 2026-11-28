@@ -1,4 +1,4 @@
-import { MAX_PIN_LENGTH, MIN_PIN_LENGTH } from "../../sync/note-lock"
+import { MAX_PIN_LENGTH, MIN_PIN_LENGTH } from "@personal/client"
 
 /** PIN lengths offered when locking a note. Unlocking accepts any length in this range. */
 export const PIN_LENGTHS = [4, 6, 8] as const

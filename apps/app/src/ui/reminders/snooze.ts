@@ -1,6 +1,4 @@
-import { acknowledgeOccurrence } from "../../data/actions"
-import type { Stored } from "../../data/db"
-import type { Store } from "../../data/store"
+import { acknowledgeOccurrence, type Store, type Stored } from "@personal/client"
 
 export const MINUTE = 60_000
 

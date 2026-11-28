@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import type * as Y from "yjs"
 import { useStore } from "../../data/session"
-import { openNoteDoc } from "../../sync/note-docs"
+import { openNoteDoc } from "@personal/client"
 import { NoteBody, type NoteApi } from "./note-body"
 
 type Props = {

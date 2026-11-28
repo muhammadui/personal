@@ -1,11 +1,8 @@
 import { alertBody, ids } from "@personal/core"
-import { liveQuery } from "dexie"
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { Stored } from "../data/db"
+import { formatClock, latestMissedPerReminder, liveQuery, pendingOccurrences, reminderLink, upcomingAlerts, type Occurrence, type Store, type Stored } from "@personal/client"
 import { useSession } from "../data/session"
 import { haptic } from "../ui/haptics"
-import type { Store } from "../data/store"
-import { formatClock, latestMissedPerReminder, pendingOccurrences, reminderLink, upcomingAlerts, type Occurrence } from "./occurrences"
 
 export type FiredReminder = { reminder: Stored<"reminders">; fireAt: string; occurrenceId: string; missed: boolean }
 

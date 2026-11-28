@@ -1,7 +1,7 @@
 import { Button, Sheet } from "@personal/ui"
 import { Copy, FileCode, FileText, History, Lock, LockOpen, Star, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
-import type { Stored } from "../../data/db"
+import type { Stored } from "@personal/client"
 import { editedLabel } from "../format"
 import { useToast } from "../shell/toast-provider"
 import type { NoteApi } from "./note-body"

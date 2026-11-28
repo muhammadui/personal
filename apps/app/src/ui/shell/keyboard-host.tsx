@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { addNote } from "../../data/actions"
+import { addNote } from "@personal/client"
 import { useSession } from "../../data/session"
 import { CommandPalette } from "./command-palette"
 import { emitUi } from "./events"

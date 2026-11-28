@@ -1,5 +1,5 @@
 import { List } from "@personal/ui"
-import type { Stored } from "../../data/db"
+import type { Stored } from "@personal/client"
 import { useLists } from "../hooks/use-lists"
 import { useReminderTargets } from "../hooks/use-reminder-targets"
 import { useUnsyncedIds } from "../hooks/use-unsynced-ids"

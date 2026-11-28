@@ -1,5 +1,6 @@
 import { PERSONAL_NAMESPACE, SYNCED_TABLES } from "@personal/core"
 import { v5 as uuidv5 } from "uuid"
+import { globalTimers, type Environment, type Timers } from "../platform"
 import type { Store } from "./store"
 
 export const WAITING_AFTER_MS = 10 * 60 * 1000
@@ -50,4 +51,27 @@ export async function purgeLocalTombstones(store: Store, now = Date.now()): Prom
     }
   }
   return purged
+}
+
+/**
+ * Background upkeep for an open session: purge old local tombstones once, then refresh the
+ * "changes waiting" notice every minute and whenever the sync status changes. Returns a stop
+ * function.
+ */
+export function startMaintenance(
+  store: Store,
+  engine: { subscribe(fn: () => void): () => void },
+  env: Pick<Environment, "isOnline">,
+  timers: Timers = globalTimers,
+): () => void {
+  const maintain = () => {
+    void updateWaitingNotice(store, env.isOnline()).catch((e: unknown) => console.error("Waiting notice failed", e))
+  }
+  void purgeLocalTombstones(store).catch((e: unknown) => console.error("Local purge failed", e))
+  const timer = timers.setInterval(maintain, 60_000)
+  const unsubscribe = engine.subscribe(maintain)
+  return () => {
+    timers.clearInterval(timer)
+    unsubscribe()
+  }
 }
