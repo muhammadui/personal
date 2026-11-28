@@ -9,6 +9,7 @@
  *   pnpm test:convergence     -> 5,000 runs per property
  */
 import "fake-indexeddb/auto"
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb"
 import {
   addItem,
   addPage,
@@ -105,6 +106,7 @@ class Dev {
   loseNextResponse = false
   key: CryptoKey | undefined
   pages = new Map<string, Page>()
+  private readonly idb = { indexedDB: new IDBFactory(), IDBKeyRange }
   /** Every stroke key this device has seen on each page, erased ones included (for (c)). */
   everSeen = new Map<string, Set<string>>()
 
@@ -114,7 +116,8 @@ class Dev {
     readonly t: Tracker,
     skewMs = 0,
   ) {
-    this.db = new PersonalDb(`${userId}-${name}`)
+    // Each device has its own in-memory IndexedDB, as real devices do; nothing builds up across runs.
+    this.db = new PersonalDb(`${userId}-${name}`, this.idb)
     this.store = new Store(this.db, name, () => Date.now() + skewMs)
     this.engine = new SyncEngine(this.store, { fetch: this.fetch, openSocket: () => null, socketOrigin: null, timers: noTimers, random: () => 0.5 })
   }
@@ -218,7 +221,7 @@ class Dev {
     for (const id of [...this.pages.keys()]) this.closePage(id)
     this.engine.stop()
     this.db.close()
-    await deleteLocalData(`${this.userId}-${this.name}`)
+    await deleteLocalData(`${this.userId}-${this.name}`, this.idb)
   }
 }
 
