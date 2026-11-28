@@ -131,7 +131,7 @@ export async function runSpike(): Promise<SpikeReport> {
       try {
         await db.transaction("rw", db.tasks, scope)
       } catch (e) {
-        throw new Error(`${e instanceof Error ? e.name : String(e)}; ${seen.join(", ")}; scope is ${kind}`)
+        throw new Error(`${e instanceof Error ? e.name : String(e)}; ${seen.join(", ")}; scope is ${kind}`, { cause: e })
       }
       assert(!seen.some((x) => x.endsWith("lost")), `${seen.join(", ")}; scope is ${kind}`)
       return `${seen.join(", ")}; scope is ${kind}`
