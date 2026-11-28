@@ -129,5 +129,7 @@ describe("nextOccurrence", () => {
       ),
       { numRuns: 200 },
     )
-  })
+    // Same 200 runs and checks; a longer time limit because it takes ~3.5 s alone and over 10 s
+    // when every package's tests run at once on a busy machine.
+  }, 30_000)
 })
