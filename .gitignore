@@ -16,3 +16,4 @@ test-results/
 *.secrets
 .prod.*
 !.dev.vars.example
+.claude/worktrees/
