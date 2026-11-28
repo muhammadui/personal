@@ -1,6 +1,6 @@
 # Personal — instructions for Claude Code
 
-Personal is an offline-first notes + todo app (Samsung Notes-style notes, real tasks, reminders) for the web (PWA) and desktop (Tauri 2), with open sign-up and multi-device sync.
+Personal is an offline-first notes + todo app (Samsung Notes-style notes, real tasks, reminders) for the web (PWA), phones (React Native / Expo) and desktop (Tauri 2), with open sign-up and multi-device sync.
 
 The owner does not write code. You write all of it. The owner reviews plans, runs tests and uses the app. So plans must be readable, and tests are the proof that work is done.
 
@@ -12,10 +12,13 @@ The owner does not write code. You write all of it. The owner reviews plans, run
 
 ## Stack (do not change without asking)
 - pnpm workspaces + Turborepo, TypeScript strict everywhere
-- `apps/app`: React + Vite + TanStack Router + Tailwind. Single-page app and PWA (desktop/Tauri deferred)
+- `apps/app`: React + Vite + TanStack Router + Tailwind. Single-page app and PWA; also the desktop view
+- `apps/mobile`: React Native (Expo) phone app, using `packages/client` (docs/tasks/phase-native.md)
+- `apps/desktop`: Tauri 2 shell whose window loads the live site (docs/desktop.md)
 - `apps/api`: Cloudflare Worker (free plan) + Hono + Zod + Drizzle + Better Auth; `UserHub` Durable Object for WebSocket pokes, reminder alarms and Web Push
 - `apps/site`: Next.js marketing site (later; not part of the app)
-- `packages/core`: shared Zod schemas, types, HLC, sync protocol, sync engine
+- `packages/core`: shared Zod schemas, types, HLC, sync protocol, merge rules
+- `packages/client`: shared client data layer for web and phone: Dexie store + outbox, sync engine, note docs, locked notes, reminders (platform parts are injected adapters)
 - `packages/ui`: shared components
 - Local data: Dexie (IndexedDB) incl. the Yjs update log (no y-indexeddb, see decisions.md), Yjs, OPFS for files (phase 2), MiniSearch
 - Server data: Postgres (Neon free, Frankfurt, via Hyperdrive in production; local Docker Postgres in dev). Hosting must stay $0 — see docs/decisions.md
@@ -59,7 +62,7 @@ First time: `pnpm install`, `pnpm db:up` (Docker Postgres on port 54329), `pnpm 
 - `pnpm typecheck`, `pnpm lint`
 - `pnpm deploy` — build the app and deploy the Worker to notes.muhammadbniu.com
 - `pnpm --filter api vapid:generate` — new VAPID key pair
-- Desktop (Tauri) is deferred.
+- Desktop: `pnpm --filter desktop desktop:dev` / `desktop:build` / `desktop:test` (needs Rust). See docs/desktop.md.
 
 ## Style
 - Functional React components, hooks, no class components.

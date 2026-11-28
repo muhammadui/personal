@@ -1,5 +1,7 @@
 /** App-wide UI requests between parts of the shell that are not parent and child. */
 export type UiEvent =
+  // Stable contract: the desktop shell dispatches { type: "quick-add" } for its global shortcut
+  // and tray item (apps/desktop/src-tauri/src/site.rs, QUICK_ADD_SCRIPT). Do not rename.
   | { type: "quick-add"; kind?: "task" | "note" | "reminder" }
   | { type: "session-expired" }
   | { type: "verify-email" }

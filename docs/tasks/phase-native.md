@@ -24,7 +24,7 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
   - reopen after killing the app.
 
   Done when: a written report in `docs/plans/storage-spike.md` says "adopt" or "fall back to a storage port", with numbers.
-- [ ] **N-A2 Move the data layer to `packages/client`**
+- [x] **N-A2 Move the data layer to `packages/client`**
   Move store, engine, actions, queries, note docs, note lock/crypto and search out of `apps/app` into a package both apps import. Platform-specific parts become small injected adapters:
   - database factory;
   - `fetch` and auth headers;
@@ -60,11 +60,11 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
 - [ ] **N-B7 Native extras:** Face ID / fingerprint locks, share-into-app, home-screen widgets (today's tasks), app shortcuts.
 
 ## Track C — desktop app (`apps/desktop`, Tauri 2)
-- [ ] **N-C1 Shell:** the app in a native window for Windows, macOS and Linux.
+- [x] **N-C1 Shell:** the app in a native window for Windows, macOS and Linux.
   - It works offline after first sign-in, and sign-in cookies work.
   - The spike decides between loading the live site (UI updates with every web deploy) and bundling the build (needs cross-origin auth).
   - Done when: a macOS build opens, signs in, works with Wi-Fi off after a restart.
-- [ ] **N-C2 Native extras:** tray icon with today's tasks, global shortcut for quick add, start at login, native notifications.
+- [x] **N-C2 Native extras:** tray icon with today's tasks, global shortcut for quick add, start at login, native notifications.
 - [ ] **N-C3 Self-updater as in Shop POS:**
   - signed `latest.json`;
   - "Update available" with three highlights, **Download and install**, **Read all changes** and **Later**;

@@ -49,6 +49,8 @@ Updates replace only the program, never these folders. Logs are in `~/Library/Lo
 
 ## Hooks the web app needs (apps/app)
 
+Done on 2026-11-28: items 1–3 are in the web app (`apps/app/src/lib/desktop.ts`, `reminders/scheduler.ts` with tests, `ui/settings/notifications-section.tsx`, `ui/reminders/notify-permission-host.tsx`, the comment in `ui/shell/events.ts`). Item 4 is still open.
+
 The shell works today without changes to the web app, apart from notifications:
 
 1. **Reminders as native notifications.** In WKWebView, `Notification.permission` stays `"default"` and Web Push is not available. In `apps/app/src/reminders/scheduler.ts`, `showSystemNotification` should use the bridge first:

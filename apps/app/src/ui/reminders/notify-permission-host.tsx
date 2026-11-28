@@ -1,4 +1,5 @@
 import { Button, Sheet } from "@personal/ui"
+import { desktopBridge } from "../../lib/desktop"
 import { Bell, Check } from "lucide-react"
 import { useEffect, useState } from "react"
 import { usePushNotifications } from "../../push/use-push"
@@ -19,7 +20,7 @@ export function NotifyPermissionHost() {
     () =>
       onUi((e) => {
         if (e.type !== "notify-prompt") return
-        if (status !== "ready" || pushAsked()) return
+        if (desktopBridge() || status !== "ready" || pushAsked()) return
         markPushAsked()
         setPreview({ title: e.title, fireAt: e.fireAt })
       }),

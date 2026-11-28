@@ -1,4 +1,5 @@
 import { alertBody, ids } from "@personal/core"
+import { desktopBridge } from "../lib/desktop"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { formatClock, latestMissedPerReminder, liveQuery, pendingOccurrences, reminderLink, upcomingAlerts, type Occurrence, type Store, type Stored } from "@personal/client"
 import { useSession } from "../data/session"
@@ -41,18 +42,29 @@ async function ensureNotification(store: Store, o: Occurrence, missed: boolean):
 }
 
 /** Show a system notification through the service worker, with the same tag Web Push uses. */
-async function showSystemNotification(o: Occurrence, missed: boolean, alert?: { offsetMin: number; key: string }): Promise<boolean> {
-  if (typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return false
-  const reg = await navigator.serviceWorker.ready
+export async function showSystemNotification(o: Occurrence, missed: boolean, alert?: { offsetMin: number; key: string }): Promise<boolean> {
   const time = formatClock(o.fireAt, o.reminder.timezone)
   const line = missed ? `Missed at ${time}` : alertBody(alert?.offsetMin ?? 0, time)
-  reg.active?.postMessage({
-    type: "show-reminder",
+  const message = {
     title: o.reminder.title,
     body: [line, o.reminder.body].filter(Boolean).join("\n"),
     url: reminderLink(o),
     tag: alert?.key ?? o.occurrenceId,
-  })
+  }
+  // Desktop app: native notification through the shell (its webview has no Web Push).
+  const desktop = desktopBridge()
+  if (desktop) {
+    try {
+      await desktop.notify(message)
+      return true
+    } catch (e) {
+      console.error("Desktop notification failed", e)
+      return false
+    }
+  }
+  if (typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return false
+  const reg = await navigator.serviceWorker.ready
+  reg.active?.postMessage({ type: "show-reminder", ...message })
   return true
 }
 

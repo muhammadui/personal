@@ -3,6 +3,7 @@ import { Bell, Clock, Info, Vibrate } from "lucide-react"
 import { useState } from "react"
 import { useSession } from "../../data/session"
 import { usePushNotifications } from "../../push/use-push"
+import { desktopBridge } from "../../lib/desktop"
 import { haptic, hapticsEnabled, setHapticsEnabled } from "../haptics"
 import { useSettings } from "../hooks/use-settings"
 import { saveSettings } from "@personal/client"
@@ -16,10 +17,12 @@ export function NotificationsSection() {
   const { settings } = useSettings()
   const [vibration, setVibration] = useState(hapticsEnabled)
   const defaultTime = settings?.default_reminder_time ?? "09:00"
+  const desktop = desktopBridge()
   const on = push.status === "subscribed"
   const canAsk = push.status === "ready"
-  const detail =
-    push.status === "subscribed"
+  const detail = desktop
+    ? "Shown as notifications while Personal is running."
+    : push.status === "subscribed"
       ? "On for this device."
       : push.status === "checking"
         ? "Checking…"
@@ -41,7 +44,7 @@ export function NotificationsSection() {
             </span>
             {detail ? <span className="task-meta">{detail}</span> : null}
           </span>
-          <Switch label="Reminder notifications" checked={on} disabled={!canAsk && !on} onChange={(next) => (next && canAsk ? void push.enable() : undefined)} />
+          {desktop ? null : <Switch label="Reminder notifications" checked={on} disabled={!canAsk && !on} onChange={(next) => (next && canAsk ? void push.enable() : undefined)} />}
         </div>
         <div className="task" style={{ minHeight: 52 }}>
           <span className="flex" style={{ color: "var(--ink-muted)" }}>
@@ -86,7 +89,11 @@ export function NotificationsSection() {
           />
         </div>
       </List>
-      {push.status === "denied" ? (
+      {desktop ? (
+        <Banner tone="info" icon={<Info aria-hidden />} title="Get reminders after a restart">
+          Turn on Open at login in the Personal menu in the menu bar or system tray.
+        </Banner>
+      ) : push.status === "denied" ? (
         <Banner tone="info" icon={<Info aria-hidden />} title="Notifications are off">
           Reminders will only show inside the app. Turn them on in your browser settings.
         </Banner>
