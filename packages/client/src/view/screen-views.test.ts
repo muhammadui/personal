@@ -4,6 +4,7 @@ import { listColourToken } from "./list-colours"
 import { filterNotes, noteFolderLabel } from "./notes-view"
 import { timeZoneChoices, timeZoneLabel } from "./time-zones"
 import { upcomingView } from "./upcoming-view"
+import { inputToYmd, ymdToInput } from "./local-date"
 
 const TZ = "Africa/Lagos" // UTC+1
 // Tuesday 3 Nov 2026, 10:00 in Lagos.
@@ -69,5 +70,13 @@ describe("timeZoneChoices", () => {
     expect(zones).toContain("Africa/Lagos")
     expect(timeZoneChoices("Asia/Kabul", () => ["UTC"])).toEqual(["Asia/Kabul", "UTC"])
     expect(timeZoneLabel("America/New_York")).toBe("America/New York")
+  })
+})
+
+describe("ymdToInput / inputToYmd", () => {
+  it("round-trips a calendar day", () => {
+    expect(ymdToInput({ year: 2026, month: 3, day: 9 })).toBe("2026-03-09")
+    expect(inputToYmd("2026-03-09")).toEqual({ year: 2026, month: 3, day: 9 })
+    expect(inputToYmd("9 March")).toBeNull()
   })
 })

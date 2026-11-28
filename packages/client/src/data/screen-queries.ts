@@ -118,3 +118,17 @@ export async function trashItems(db: PersonalDb): Promise<TrashItem[]> {
     ...data.folders.map((f) => ({ id: f.id, kind: "folder" as const, title: f.name, deletedAt: f.deleted_at! })),
   ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
 }
+
+export type HitRecords = { notes: Map<string, Stored<"notes">>; tasks: Map<string, Stored<"tasks">> }
+
+/** The notes and tasks behind search hits, for their meta lines (edited time, due date, locked). */
+export async function recordsForHits(db: PersonalDb, hits: { kind: "note" | "task"; id: string }[]): Promise<HitRecords> {
+  const [n, t] = await Promise.all([
+    db.notes.bulkGet(hits.filter((h) => h.kind === "note").map((h) => h.id)),
+    db.tasks.bulkGet(hits.filter((h) => h.kind === "task").map((h) => h.id)),
+  ])
+  return {
+    notes: new Map(n.filter((x): x is Stored<"notes"> => Boolean(x)).map((x) => [x.id, x])),
+    tasks: new Map(t.filter((x): x is Stored<"tasks"> => Boolean(x)).map((x) => [x.id, x])),
+  }
+}

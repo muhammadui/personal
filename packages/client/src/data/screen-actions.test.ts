@@ -16,6 +16,7 @@ import {
 } from "./screen-actions"
 import {
   listsWithCounts,
+  recordsForHits,
   reminderTargets,
   standaloneReminders,
   todayOverview,
@@ -205,5 +206,16 @@ describe("screen queries", () => {
     expect((await trashItems(db)).find((i) => i.id === list)).toMatchObject({ kind: "list", title: "Errands" })
     await restoreTrashItem(store, { id: list, kind: "list" })
     expect((await db.lists.get(list))?.deleted_at).toBeFalsy()
+  })
+
+  it("recordsForHits fetches the notes and tasks behind search hits", async () => {
+    const { store, db } = device()
+    const task = await addTask(store, { title: "Sync test" })
+    const res = await recordsForHits(db, [
+      { kind: "task", id: task },
+      { kind: "note", id: "missing" },
+    ])
+    expect(res.tasks.get(task)?.title).toBe("Sync test")
+    expect(res.notes.size).toBe(0)
   })
 })
