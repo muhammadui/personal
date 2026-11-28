@@ -1,11 +1,12 @@
-import { bytesToBase64, newId, serializeHlc, type Mutation, type PullResponse, type PushResponse } from "@personal/core"
+import { randomBytes } from "node:crypto"
+import { bytesToBase64, MAX_PULL_DOC_BYTES, newId, serializeHlc, type Mutation, type PullResponse, type PushResponse } from "@personal/core"
 import postgres from "postgres"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { applyPush } from "../src/sync/push"
 import { pull } from "../src/sync/pull"
 import { APP_DB_URL, createTestServer, uniqueEmail } from "./helpers"
 
-const emails = Array.from({ length: 12 }, (_, i) => uniqueEmail(`s${i}`))
+const emails = Array.from({ length: 16 }, (_, i) => uniqueEmail(`s${i}`))
 const server = createTestServer({ allowedEmails: emails })
 afterAll(() => server.close())
 
@@ -159,6 +160,70 @@ describe("GET /api/sync/pull", () => {
     expect(created.every((id) => taskIds.has(id))).toBe(true)
     expect(taskIds.size).toBe(2500)
   }, 60_000)
+
+  it("caps doc payload per page at about 2 MB and pages records and docs without gaps or repeats", async () => {
+    const { cookie } = await account(12)
+    const noteIds = [newId(), newId(), newId()]
+    const sent = new Map<string, string>()
+    const recordIds: string[] = []
+    // 3 batches of 20 records + 20 docs of 150 KB (200 KB of base64): 12 MB of docs in all.
+    // Records sit between the doc groups, so a page cut inside a doc group must hold them back.
+    for (let b = 0; b < 3; b++) {
+      const mutations = Array.from({ length: 20 }, () => taskCreate())
+      recordIds.push(...mutations.map((m) => m.recordId))
+      const docUpdates = Array.from({ length: 20 }, (_, i) => {
+        const d = { id: newId(), noteId: noteIds[i % 3]!, update: bytesToBase64(new Uint8Array(randomBytes(150_000))) }
+        sent.set(d.id, d.update)
+        return d
+      })
+      const res = await push(cookie, mutations, docUpdates)
+      expect(res.body.applied).toHaveLength(40)
+    }
+
+    const { pages, changes, docs } = await pullAll(cookie, 0, 1000)
+    expect(pages.length).toBeGreaterThanOrEqual(6)
+    let previous = 0
+    for (const [i, page] of pages.entries()) {
+      const sizes = page.docs.map((d) => d.update.length)
+      const total = sizes.reduce((a, b) => a + b, 0)
+      // Rows are added while the total so far is under the cap: at most one row past it.
+      expect(total - (sizes.at(-1) ?? 0)).toBeLessThan(MAX_PULL_DOC_BYTES)
+      const versions = [...page.changes.map((c) => c.serverVersion), ...page.docs.map((d) => d.serverVersion)].sort((a, b) => a - b)
+      expect(versions.length).toBeGreaterThan(0)
+      expect(versions[0]!).toBeGreaterThan(previous) // no repeats across pages
+      expect(page.cursor).toBe(versions.at(-1))
+      expect(page.hasMore).toBe(i < pages.length - 1)
+      previous = page.cursor
+    }
+    // No gaps: every version from 1 to the last is present exactly once.
+    const all = [...changes.map((c) => c.serverVersion), ...docs.map((d) => d.serverVersion)].sort((a, b) => a - b)
+    expect(all).toEqual(Array.from({ length: all.length }, (_, i) => i + 1))
+    expect(new Set(changes.filter((c) => c.table === "tasks").map((c) => c.id))).toEqual(new Set(recordIds))
+    // Postgres-encoded base64 matches what was pushed byte for byte (no line breaks).
+    expect(docs).toHaveLength(60)
+    for (const d of docs) expect(d.update).toBe(sent.get(d.id))
+  }, 60_000)
+
+  it("always sends at least one doc row, however small the byte budget", async () => {
+    const { cookie, userId } = await account(13)
+    const noteId = newId()
+    const big = Array.from({ length: 3 }, () => ({ id: newId(), noteId, update: bytesToBase64(new Uint8Array(randomBytes(3000))) }))
+    await push(cookie, [taskCreate()], big)
+    const seen: number[] = []
+    const docIds: string[] = []
+    let since = 0
+    for (let round = 0; round < 10; round++) {
+      const page = await pull(server.db.sql, userId, since, 1000, 1)
+      seen.push(...page.changes.map((c) => c.serverVersion), ...page.docs.map((d) => d.serverVersion))
+      expect(page.docs.length).toBeLessThanOrEqual(1)
+      docIds.push(...page.docs.map((d) => d.id))
+      since = page.cursor
+      if (!page.hasMore) break
+    }
+    // Sign-up wrote some records first; every version arrives once, in order.
+    expect(seen).toEqual(Array.from({ length: seen.length }, (_, i) => i + 1))
+    expect(docIds).toEqual(big.map((d) => d.id))
+  })
 
   it("validates query parameters", async () => {
     const { cookie } = await account(9)

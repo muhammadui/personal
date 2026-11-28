@@ -80,6 +80,8 @@ GET /api/sync/pull?since=<serverVersion>&limit=1000
         "cursor": number, "hasMore": boolean }
 ```
 - Loop while `hasMore`. A device offline for weeks pulls the same way.
+- Byte cap: doc rows in one page stop once their base64 payload passes about 2 MB (`MAX_PULL_DOC_BYTES`); the first doc row is always sent, so a page is never empty. The page ends just before the first doc row left out, records included, so every page is a gap-free run of versions and `hasMore` is true. Records are never cut by bytes.
+- Postgres does the base64 (`encode(data, 'base64')` with the line breaks removed), so the Worker never converts `bytea` in JavaScript.
 
 ### Unknown tables and note kinds (forward compatibility)
 A newer build may sync tables or fields an older build does not know (e.g. `note_pages`, `notes.kind`). An older build must keep syncing:
