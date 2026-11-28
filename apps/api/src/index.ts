@@ -1,6 +1,6 @@
 import { createApp, type Hub } from "./app"
-import { createAuth, parseAllowedEmails } from "./auth/auth"
-import { createDb } from "./db/client"
+import { createAuth, parseAllowedEmails, userIdFromCookieCache, type Auth } from "./auth/auth"
+import { createDb, type Db } from "./db/client"
 import { createEmailSender } from "./email"
 import type { UserHub } from "./hub/user-hub"
 import { purgeTombstones } from "./purge"
@@ -40,28 +40,37 @@ export default {
     const url = new URL(request.url)
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request)
 
-    // One small client per request; Hyperdrive keeps the real connections warm.
-    const db = createDb(env.HYPERDRIVE.connectionString, { max: 3 })
-    const auth = createAuth(db, createEmailSender(env.RESEND_API_KEY), {
-      appUrl: env.APP_URL,
-      secret: env.BETTER_AUTH_SECRET,
-      pepper: env.PASSWORD_PEPPER,
-      allowedEmails: parseAllowedEmails(env.ALLOWED_EMAILS),
-      trustedOrigins: env.DEV_TRUSTED_ORIGINS ? env.DEV_TRUSTED_ORIGINS.split(",") : [],
-      onUserDeleted: (userId) => hubFor(env).wipe(userId),
-      rateLimit: env.AUTH_RATE_LIMIT !== "off",
-    })
+    // Build the database client and Better Auth only when a route needs them: on a cold
+    // isolate, building them is most of the request's CPU time (free plan: 10 ms).
+    let db: Db | undefined
+    let auth: Auth | undefined
+    const getDb = () => (db ??= createDb(env.HYPERDRIVE.connectionString, { max: 3 }))
+    const getAuth = () =>
+      (auth ??= createAuth(getDb(), createEmailSender(env.RESEND_API_KEY), {
+        appUrl: env.APP_URL,
+        secret: env.BETTER_AUTH_SECRET,
+        pepper: env.PASSWORD_PEPPER,
+        allowedEmails: parseAllowedEmails(env.ALLOWED_EMAILS),
+        trustedOrigins: env.DEV_TRUSTED_ORIGINS ? env.DEV_TRUSTED_ORIGINS.split(",") : [],
+        onUserDeleted: (userId) => hubFor(env).wipe(userId),
+        rateLimit: env.AUTH_RATE_LIMIT !== "off",
+      }))
     const app = createApp(() => ({
-      db,
-      auth,
+      get db() {
+        return getDb()
+      },
+      get auth() {
+        return getAuth()
+      },
       hub: hubFor(env),
       vapidPublicKey: env.VAPID_PUBLIC_KEY,
+      cachedUserId: (headers) => userIdFromCookieCache(headers, env.BETTER_AUTH_SECRET, env.APP_URL),
       defer: (work) => ctx.waitUntil(work.catch((e: unknown) => console.error("deferred work failed:", e))),
     }))
     try {
       return await app.fetch(request, env, ctx)
     } finally {
-      ctx.waitUntil(db.sql.end({ timeout: 5 }))
+      if (db) ctx.waitUntil(db.sql.end({ timeout: 5 }))
     }
   },
 

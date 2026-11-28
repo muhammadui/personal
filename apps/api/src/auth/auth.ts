@@ -2,6 +2,7 @@ import { ids, newId, serializeHlc, type Mutation } from "@personal/core"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { APIError } from "better-auth/api"
+import { getCookieCache } from "better-auth/cookies"
 import { emailOTP } from "better-auth/plugins"
 import { withUser, type Db } from "../db/client"
 import { authSchema } from "../db/schema"
@@ -68,6 +69,16 @@ export function initialRecords(userId: string, now = new Date()): Mutation[] {
   ]
 }
 
+/**
+ * User id from Better Auth's signed `session_data` cookie (the 5-minute cookie cache), checked
+ * without building Better Auth. Null when the cookie is missing, expired or not genuine.
+ */
+export async function userIdFromCookieCache(headers: Headers, secret: string, appUrl: string): Promise<string | null> {
+  const payload = await getCookieCache(headers, { secret, isSecure: appUrl.startsWith("https://") })
+  const id = (payload as { user?: { id?: unknown } } | null)?.user?.id
+  return typeof id === "string" && id.length > 0 ? id : null
+}
+
 export function createAuth(db: Db, email: EmailSender, config: AuthConfig) {
   const allowed = new Set(config.allowedEmails)
   return betterAuth({
@@ -118,6 +129,8 @@ export function createAuth(db: Db, email: EmailSender, config: AuthConfig) {
       window: 60,
       max: 100,
       customRules: {
+        // Read-only and called on every app start; limiting it cost two database queries each time.
+        "/get-session": false,
         "/sign-in/email": { window: 15 * 60, max: 5 },
         "/sign-up/email": { window: 60 * 60, max: 10 },
         "/email-otp/send-verification-otp": { window: 15 * 60, max: 5 },

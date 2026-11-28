@@ -4,6 +4,7 @@ Settled choices. Newest first. Do not reverse one without the owner's approval; 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-11-28 | API builds the database client and Better Auth only when a route needs them; sync routes accept Better Auth's signed 5-minute session cookie cache without building Better Auth; `/get-session` is not rate-limited | Every request used 13–18 ms CPU (free limit 10 ms), mostly setup on cold isolates. Same 5-minute trust Better Auth's own cookie cache already gives |
 | 2026-11-03 | Web Push sender written in-house (`apps/api/src/push/web-push.ts`): RFC 8291 aes128gcm + RFC 8292 VAPID with WebCrypto; dropped `@pushforge/builder` | That library only produces the legacy `aesgcm` encoding, which Apple's push service does not accept; Chop's `web-push` uses aes128gcm. Tests decrypt the payload as a browser would |
 | 2026-11-03 | Component styles are the kit's `personal.css` component classes ported unchanged into `packages/ui/src/components.css`; React components emit those classes | Exact match with the approved designs instead of re-typing every value as utilities |
 | 2026-11-03 | Times show as 12-hour ("4:00 pm") in the user's timezone | Matches the design kit's copy |

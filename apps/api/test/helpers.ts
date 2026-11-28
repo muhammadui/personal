@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import type { PulledRecord } from "@personal/core"
 import { createApp, type Hub, type PushSubscriptionInput } from "../src/app"
-import { createAuth } from "../src/auth/auth"
+import { createAuth, userIdFromCookieCache } from "../src/auth/auth"
 import { createDb, type Db } from "../src/db/client"
 import type { EmailMessage } from "../src/email"
 
@@ -43,19 +43,27 @@ export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: b
   const emails: EmailMessage[] = []
   const hub = new FakeHub()
   const deferred: Promise<unknown>[] = []
+  const secret = "test-secret-test-secret-test-secret-123"
   const auth = createAuth(
     db,
     { send: async (m) => void emails.push(m) },
     {
       appUrl: APP_URL,
-      secret: "test-secret-test-secret-test-secret-123",
+      secret,
       pepper: "test-pepper-test-pepper-test-pepper-123",
       allowedEmails: opts.allowedEmails ?? [],
       rateLimit: opts.rateLimit ?? false,
       onUserDeleted: (userId) => hub.wipe(userId),
     },
   )
-  const app = createApp(() => ({ db, auth, hub, vapidPublicKey: "test-vapid", defer: (p) => void deferred.push(p) }))
+  const app = createApp(() => ({
+    db,
+    auth,
+    hub,
+    vapidPublicKey: "test-vapid",
+    cachedUserId: (headers) => userIdFromCookieCache(headers, secret, APP_URL),
+    defer: (p) => void deferred.push(p),
+  }))
 
   async function request(path: string, init: RequestInit & { cookie?: string } = {}) {
     const headers = new Headers(init.headers)

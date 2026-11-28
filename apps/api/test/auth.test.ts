@@ -120,6 +120,21 @@ describe("auth", () => {
     expect((await server.request("/api/sync/pull?since=0", { cookie: laptop })).status).toBe(200)
   })
 
+  it("accepts sync calls on the signed session cookie cache alone and refuses a forged one", async () => {
+    const email = allowed[8]!
+    const { cookie, body } = await server.signUp(email)
+    const cacheOnly = /better-auth\.session_data=[^;]+/.exec(cookie)![0]
+    expect((await server.request("/api/sync/pull?since=0", { cookie: cacheOnly })).status).toBe(200)
+
+    // Swap in another user id without the secret: the signature no longer matches.
+    const value = cacheOnly.split("=")[1]!
+    const decoded = Buffer.from(decodeURIComponent(value), "base64url").toString()
+    const forged = Buffer.from(decoded.replaceAll(body!.user!.id, "00000000-0000-7000-8000-000000000000")).toString("base64url")
+    expect(forged).not.toBe(value)
+    expect((await server.request("/api/sync/pull?since=0", { cookie: `better-auth.session_data=${forged}` })).status).toBe(401)
+    expect((await server.request("/api/sync/pull?since=0", { cookie: "better-auth.session_data=not-a-real-cookie" })).status).toBe(401)
+  })
+
   it("rejects sync calls without a session", async () => {
     expect((await server.request("/api/sync/pull?since=0")).status).toBe(401)
     expect((await server.request("/api/sync/push", { method: "POST", body: "{}" })).status).toBe(401)

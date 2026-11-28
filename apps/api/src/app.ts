@@ -26,10 +26,17 @@ export interface Hub {
 }
 
 export type Deps = {
+  /** May be built on first use (production builds it lazily to save CPU). */
   db: Db
+  /** May be built on first use (production builds it lazily to save CPU). */
   auth: Auth
   hub: Hub
   vapidPublicKey: string | undefined
+  /**
+   * Reads the signed session cookie cache without building Better Auth. Returns the user id,
+   * or null to fall back to a full session check. Same 5-minute trust as Better Auth's own cache.
+   */
+  cachedUserId?: (headers: Headers) => Promise<string | null>
   /** Keep work alive after the response (ctx.waitUntil on Workers). */
   defer: (work: Promise<unknown>) => void
 }
@@ -49,7 +56,13 @@ export function createApp(makeDeps: (c: Context) => Deps | Promise<Deps>) {
   app.on(["GET", "POST"], "/auth/*", (c) => c.get("deps").auth.handler(c.req.raw))
 
   const requireUser = async (c: Context<Env>, next: () => Promise<void>) => {
-    const session = await c.get("deps").auth.api.getSession({ headers: c.req.raw.headers })
+    const deps = c.get("deps")
+    const cached = await deps.cachedUserId?.(c.req.raw.headers).catch(() => null)
+    if (cached) {
+      c.set("userId", cached)
+      return next()
+    }
+    const session = await deps.auth.api.getSession({ headers: c.req.raw.headers })
     if (!session) return c.json({ error: "unauthorized", message: "Sign in again." }, 401)
     c.set("userId", session.user.id)
     await next()
