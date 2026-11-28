@@ -130,23 +130,23 @@ Key for the tables:
 
 ## Part 2: the native apps
 
-### The choice: wrap the app we have (decided 28 Nov 2026)
+### The choice (decided 28 Nov 2026, after a trade-off review with the owner)
 
-You left the choice to me. The native apps reuse the current app's screens and code, wrapped in a native shell:
-- **Capacitor** on phones (Android, iPhone, iPad).
-- **Tauri** on desktops (Windows, macOS, Linux). Shop POS desktop already uses Tauri.
+- **Phones (Android, iPhone, iPad): React Native with Expo.** Real native screens, sharing the web app's data layer (`packages/client`): the same sync engine, store, merge rules and tests.
+- **Desktops (Windows, macOS, Linux): Tauri.** Shop POS desktop already uses it. The desktop shows the web app, which is designed for large screens.
+- **Web:** unchanged.
 
-Flutter is not used. Here is why this works best:
+| | React Native (chosen for phones) | Flutter | Capacitor (wrap the web app) |
+|---|---|---|---|
+| Feel on phones | Native | Native | Web page in a frame; weaker on cheaper Android phones |
+| Sync engine (must never lose data) | **The same tested code as the web** | A second engine in Dart that must match forever | The same code |
+| Note editor | The existing editor inside the native app | No Flutter editor reads our note format | Works as today |
+| New features | Logic once, phone screens once more | Everything twice, in two languages | Once |
+| Over-the-air updates | Expo Updates, self-hosted for free | Shorebird, small Dart fixes only | Self-hosted |
 
-| | Wrap the current app (chosen) | Flutter |
-|---|---|---|
-| Screens | Built once, already match your design kit | Every screen built again |
-| Sync engine (the part that must never lose data) | The same tested code everywhere | A second engine in another language that must behave identically forever |
-| Note editor | Works as it does today | No Flutter editor reads our note format; the riskiest part of the whole plan |
-| Tests | The 259 existing tests cover every platform | Most need writing again |
-| New features later | Added once, appear everywhere | Added twice (web and Flutter) |
-| Time to first installable app | Weeks | Months |
-| Feel | Like the current app; native where it matters (below) | Fully native drawing |
+**Why:**
+- Lost data is what ruins an app like this, and React Native is the only native option that keeps one sync engine.
+- Flutter would only be right if the web app were dropped. It isn't: the web app is the desktop view.
 
 The native parts you asked for still come with it, through small native plugins:
 - reminders that ring offline;
@@ -168,8 +168,8 @@ The native parts you asked for still come with it, through small native plugins:
 
 | Platform | Shell | How it's shipped | Updates |
 |---|---|---|---|
-| Android | Capacitor | Google Play, and a direct download (APK) | Over the air for app changes; Play Store for native changes |
-| iPhone / iPad | Capacitor | App Store, TestFlight for testing | Over the air for app changes; App Store for native changes |
+| Android | React Native | Google Play, and a direct download (APK) | Over the air for app changes; Play Store for native changes |
+| iPhone / iPad | React Native | App Store, TestFlight for testing | Over the air for app changes; App Store for native changes |
 | macOS | Tauri | Download from your site, signed and notarised by Apple | Self-updating, like Shop POS |
 | Windows | Tauri | Download from your site | Self-updating, like Shop POS |
 | Linux | Tauri | AppImage / .deb from your site | Self-updating (AppImage) |
@@ -192,8 +192,9 @@ The native parts you asked for still come with it, through small native plugins:
 ### How it's built
 
 ```
-apps/app        unchanged React app (screens, sync engine, editor), now also aware it may run natively
-apps/mobile     Capacitor shell for Android and iPhone + native plugins
+packages/client shared data layer: store, sync engine, notes, locked notes, reminders
+apps/app        the web app (also shown inside the desktop app)
+apps/mobile     React Native (Expo) app for Android and iPhone, using packages/client
 apps/desktop    Tauri shell for Windows, macOS, Linux + updater
 apps/api        unchanged server, plus native push (APNs for Apple, FCM for Android)
 ```
@@ -220,7 +221,7 @@ Each phase ends with something you can install and test.
 
 | Phase | What | Gate to move on |
 |---|---|---|
-| N0 Android first | Capacitor shell for Android, sign-in, everything working as on the web, data in app storage | Installs on your Android phone (or an emulator), syncs with the web app |
+| N0 Android first | React Native app for Android, sign-in, everything working as on the web, data in app storage | Installs on your Android phone (or an emulator), syncs with the web app |
 | N1 Native reminders | Alerts handed to the phone (work offline), notification buttons, native push from the server | Every row of `docs/push-field-test.md` passes on Android |
 | N2 Desktop | Tauri shell for Windows, macOS and Linux, signed self-updater, tray icon, global shortcut | An installed desktop app updates itself after a tag push |
 | N3 Phone updates and release | Over-the-air updates with automatic rollback, What's new, store listing, release workflow | A change reaches an installed phone without a store update |
