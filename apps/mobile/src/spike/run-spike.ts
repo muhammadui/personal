@@ -38,12 +38,18 @@ function taskRow(i: number, listId: string): Stored<"tasks"> {
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now())
 
-async function time<T>(timings: Timing[], name: string, fn: () => Promise<T>, count?: number): Promise<T> {
+/** Times one step. A step that throws is recorded as a failed check instead of stopping the run. */
+async function time<T>(r: { timings: Timing[]; checks: Check[] }, name: string, fn: () => Promise<T>, count?: number): Promise<T | undefined> {
   const start = now()
-  const result = await fn()
-  const ms = Math.round((now() - start) * 10) / 10
-  timings.push(count ? { name, ms, perSecond: Math.round((count / ms) * 1000) } : { name, ms })
-  return result
+  try {
+    const result = await fn()
+    const ms = Math.round((now() - start) * 10) / 10
+    r.timings.push(count ? { name, ms, perSecond: Math.round((count / ms) * 1000) } : { name, ms })
+    return result
+  } catch (e) {
+    r.checks.push({ name: `timing: ${name}`, ok: false, detail: e instanceof Error ? `${e.name}: ${e.message}` : String(e) })
+    return undefined
+  }
 }
 
 async function check(checks: Check[], name: string, fn: () => Promise<string>): Promise<void> {
@@ -66,7 +72,7 @@ function assert(cond: unknown, message: string): asserts cond {
 export async function persistenceCheck(): Promise<Check> {
   const name = "data survives killing and reopening the app"
   try {
-    const store = new Store(new PersonalDb(PERSIST_USER), "device-persist")
+    const store = new Store(new PersonalDb(PERSIST_USER), "devicepersist")
     const db = store.db
     const marker = (await db.sync_state.get("last_sync_at"))?.value as { launch: number; taskId: string; docId: string } | undefined
     let detail: string
@@ -96,6 +102,7 @@ export async function persistenceCheck(): Promise<Check> {
 export async function runSpike(): Promise<SpikeReport> {
   const checks: Check[] = []
   const timings: Timing[] = []
+  const r = { checks, timings }
   const persistence = await persistenceCheck()
 
   const userId = `spike-${newId()}`
@@ -106,6 +113,28 @@ export async function runSpike(): Promise<SpikeReport> {
     await check(checks, "open the real PersonalDb schema", async () => {
       await db.open()
       return `version ${db.verno}, ${db.tables.length} tables`
+    })
+
+    await check(checks, "the transaction is still current after an await (Dexie zone)", async () => {
+      const seen: string[] = []
+      const scope = async () => {
+        const trans = Dexie.currentTransaction
+        seen.push(`start:${trans ? "tx" : "none"}`)
+        await db.tasks.get("missing")
+        seen.push(`after 1 await:${Dexie.currentTransaction === trans ? "same" : "lost"}`)
+        await db.tasks.get("missing")
+        await Promise.resolve()
+        seen.push(`after 3 awaits:${Dexie.currentTransaction === trans ? "same" : "lost"}`)
+        await db.tasks.get("missing")
+      }
+      const kind = (scope as { constructor: { name: string } }).constructor.name
+      try {
+        await db.transaction("rw", db.tasks, scope)
+      } catch (e) {
+        throw new Error(`${e instanceof Error ? e.name : String(e)}; ${seen.join(", ")}; scope is ${kind}`)
+      }
+      assert(!seen.some((x) => x.endsWith("lost")), `${seen.join(", ")}; scope is ${kind}`)
+      return `${seen.join(", ")}; scope is ${kind}`
     })
 
     await check(checks, "Store.create writes record + outbox in one transaction", async () => {
@@ -194,31 +223,31 @@ export async function runSpike(): Promise<SpikeReport> {
     // Timings with 5,000 records.
     const listId = newId()
     const rows = Array.from({ length: N }, (_, i) => taskRow(i, listId))
-    await time(timings, `bulkPut ${N} tasks (one transaction)`, () => db.tasks.bulkPut(rows), N)
-    await time(timings, `read all ${N}+ tasks (toArray)`, () => db.tasks.toArray(), N)
+    await time(r, `bulkPut ${N} tasks (one transaction)`, () => db.tasks.bulkPut(rows), N)
+    await time(r, `read all ${N}+ tasks (toArray)`, () => db.tasks.toArray(), N)
     const ids = rows.map((r) => r.id)
-    const got = await time(timings, `bulkGet ${N} tasks by id`, () => db.tasks.bulkGet(ids), N)
+    const got = await time(r, `bulkGet ${N} tasks by id`, () => db.tasks.bulkGet(ids), N)
     await check(checks, "bulkGet returns every task", async () => {
-      assert(got.every(Boolean), "missing rows")
-      return `${got.length} rows`
+      assert(got?.every(Boolean), "missing rows")
+      return `${got?.length} rows`
     })
-    const inList = await time(timings, "where('list_id').equals(x) (500 matches)", () => db.tasks.where("list_id").equals(listId).toArray())
+    const inList = await time(r, "where('list_id').equals(x) (500 matches)", () => db.tasks.where("list_id").equals(listId).toArray())
     await check(checks, "indexed query returns the right rows", async () => {
-      assert(inList.length === N / 10, `got ${inList.length}`)
+      assert(inList?.length === N / 10, `got ${inList?.length}`)
       return `${inList.length} rows`
     })
-    const count = await time(timings, "tasks.count()", () => db.tasks.count())
+    const count = await time(r, "tasks.count()", () => db.tasks.count())
     await check(checks, "count is right", async () => {
-      assert(count >= N, `got ${count}`)
+      assert(count !== undefined && count >= N, `got ${count}`)
       return `${count}`
     })
-    await time(timings, "200 single gets (one transaction each)", async () => {
+    await time(r, "200 single gets (one transaction each)", async () => {
       for (const id of ids.slice(0, 200)) await db.tasks.get(id)
     }, 200)
-    await time(timings, "200 Store.update writes (record + outbox, one transaction each)", async () => {
+    await time(r, "200 Store.update writes (record + outbox, one transaction each)", async () => {
       for (const id of ids.slice(0, 200)) await store.update("tasks", id, { title: "Renamed" })
     }, 200)
-    await time(timings, "orderBy('due_at') first 50 (index cursor)", () => db.tasks.orderBy("due_at").limit(50).toArray())
+    await time(r, "orderBy('due_at') first 50 (index cursor)", () => db.tasks.orderBy("due_at").limit(50).toArray())
   } finally {
     db.close()
     await deleteLocalData(userId).catch(() => undefined)

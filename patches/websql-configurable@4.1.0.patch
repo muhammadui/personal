@@ -1,0 +1,28 @@
+diff --git a/lib/websql/WebSQLTransaction.js b/lib/websql/WebSQLTransaction.js
+index 4218f99d4d27a4c1563133a611f8cb0252445cbb..0e4a66a4384908e8790495902d80ee31953d1227 100644
+--- a/lib/websql/WebSQLTransaction.js
++++ b/lib/websql/WebSQLTransaction.js
+@@ -35,19 +35,19 @@ function errorUnhandled () {
+  * @param {unknown[]} [rows]
+  */
+ function massageSQLResult (sql, insertId, rowsAffected, rows) {
+-  if ((/^\s*UPDATE\b/iv).test(sql)) {
++  if ((/^\s*UPDATE\b/i).test(sql)) {
+     // insertId is always undefined for "UPDATE" statements
+     insertId = undefined;
+-  } else if ((/^\s*CREATE\s+TABLE\b/iv).test(sql)) {
++  } else if ((/^\s*CREATE\s+TABLE\b/i).test(sql)) {
+     // WebSQL always returns an insertId of 0 for "CREATE TABLE" statements
+     insertId = 0;
+     rowsAffected = 0;
+-  } else if ((/^\s*DROP\s+TABLE\b/iv).test(sql)) {
++  } else if ((/^\s*DROP\s+TABLE\b/i).test(sql)) {
+     // WebSQL always returns insertId=undefined and rowsAffected=0
+     // for "DROP TABLE" statements. Go figure.
+     insertId = undefined;
+     rowsAffected = 0;
+-  } else if (!(/^\s*INSERT\b/iv).test(sql)) {
++  } else if (!(/^\s*INSERT\b/i).test(sql)) {
+     // for all non-inserts (deletes, etc.) insertId is always undefined
+     // ¯\_(ツ)_/¯
+     insertId = undefined;

@@ -103,6 +103,22 @@ describe("IndexedDB on SQLite (phone storage stack)", () => {
     store.db.close()
   })
 
+  it("an indexed query returns every match, past the cursor's preload size", async () => {
+    const db = new m.PersonalDb(m.newId())
+    const listId = m.newId()
+    const rows = Array.from({ length: 1000 }, (_, i) => ({
+      id: m.newId(),
+      ...task,
+      list_id: i % 4 === 0 ? listId : null,
+      _hlc: {},
+    }))
+    await db.tasks.bulkPut(rows as never)
+    expect(await db.tasks.where("list_id").equals(listId).count()).toBe(250)
+    expect(await db.tasks.where("list_id").equals(listId).toArray()).toHaveLength(250)
+    expect(await db.tasks.toArray()).toHaveLength(1000)
+    db.close()
+  })
+
   it("data is still there after closing and reopening the database", async () => {
     const userId = m.newId()
     const first = new m.Store(new m.PersonalDb(userId), "device1")

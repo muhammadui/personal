@@ -5,3 +5,6 @@ onlyBuiltDependencies:
   - esbuild
   - workerd
   - sharp
+patchedDependencies:
+  indexeddbshim@19.0.8: patches/indexeddbshim@19.0.8.patch
+  websql-configurable@4.1.0: patches/websql-configurable@4.1.0.patch

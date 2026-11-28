@@ -36,7 +36,9 @@
     "websql-configurable": "^4.1.0"
   },
   "devDependencies": {
+    "@babel/plugin-transform-async-to-generator": "7.29.7",
     "@types/react": "~19.3.0",
+    "babel-preset-expo": "~58.0.27",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0"
   }
