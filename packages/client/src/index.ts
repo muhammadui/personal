@@ -44,7 +44,10 @@ export {
 
 // Sync
 export { SyncEngine, type EngineOptions, type SyncStatus } from "./sync/engine"
-export { compactNoteDoc, docPlainText, openNoteDoc, type OpenNoteDoc } from "./sync/note-docs"
+export { compactNoteDoc, docPlainText, loadDoc, openDoc, openNoteDoc, type OpenDoc, type OpenNoteDoc } from "./sync/note-docs"
+
+// Notebooks (docs/plans/notebooks-data-model.md)
+export * from "./notebook"
 export {
   MAX_PIN_LENGTH,
   MIN_PIN_LENGTH,

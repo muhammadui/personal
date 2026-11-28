@@ -5,10 +5,15 @@ import { decryptBytes, encryptBytes, isEncrypted } from "./note-crypto"
 
 const REMOTE = "remote"
 
-export type OpenNoteDoc = { doc: Y.Doc; ready: Promise<void>; close: () => void }
+/**
+ * An open Yjs document. `saved()` resolves once every local edit made so far is in the log and
+ * the doc outbox (edits are saved in order, one after another).
+ */
+export type OpenDoc = { doc: Y.Doc; ready: Promise<void>; saved: () => Promise<void>; close: () => void }
+export type OpenNoteDoc = OpenDoc
 
-/** Turn stored rows into plain Yjs updates; encrypted rows need the note key. */
-async function plainUpdates(rows: { update: Uint8Array }[], key?: CryptoKey): Promise<Uint8Array[]> {
+/** Turn stored rows into plain Yjs updates; encrypted rows need the key. */
+export async function plainUpdates(rows: { update: Uint8Array }[], key?: CryptoKey): Promise<Uint8Array[]> {
   const out: Uint8Array[] = []
   for (const r of rows) {
     if (!isEncrypted(r.update)) out.push(r.update)
@@ -18,16 +23,30 @@ async function plainUpdates(rows: { update: Uint8Array }[], key?: CryptoKey): Pr
   return out
 }
 
+/** Build a fresh Y.Doc from a doc's whole local log (not attached to the log; read-only use). */
+export async function loadDoc(store: Store, docId: string, key?: CryptoKey): Promise<Y.Doc> {
+  const rows = await store.db.doc_updates.where("note_id").equals(docId).sortBy("created_at")
+  const updates = await plainUpdates(rows, key)
+  const doc = new Y.Doc()
+  Y.transact(doc, () => {
+    for (const u of updates) Y.applyUpdate(doc, u, REMOTE)
+  }, REMOTE)
+  return doc
+}
+
 /**
- * One Yjs document per note (docs/sync.md). The device's log of updates lives in Dexie;
- * local edits are appended to the log and the doc outbox in one transaction.
+ * One Yjs document per note, and one per notebook page (docs/sync.md). `docId` is the note id or
+ * the page id. The device's log of updates lives in Dexie; local edits are appended to the log
+ * and the doc outbox in one transaction. With `key` (a locked note or notebook), edits are
+ * encrypted before they reach the log or the outbox.
  */
-export function openNoteDoc(store: Store, noteId: string, key?: CryptoKey): OpenNoteDoc {
+export function openDoc(store: Store, docId: string, key?: CryptoKey): OpenDoc {
   const doc = new Y.Doc()
   const applied = new Set<string>()
+  let saving: Promise<void> = Promise.resolve()
 
   const loadNew = async () => {
-    const rows = (await store.db.doc_updates.where("note_id").equals(noteId).sortBy("created_at")).filter((r) => !applied.has(r.id))
+    const rows = (await store.db.doc_updates.where("note_id").equals(docId).sortBy("created_at")).filter((r) => !applied.has(r.id))
     const updates = await plainUpdates(rows, key)
     for (const r of rows) applied.add(r.id)
     Y.transact(
@@ -39,23 +58,26 @@ export function openNoteDoc(store: Store, noteId: string, key?: CryptoKey): Open
     )
   }
 
+  const save = async (update: Uint8Array) => {
+    const bytes = key ? await encryptBytes(key, update) : update
+    await store.writeDocUpdate(docId, bytes)
+  }
   const onUpdate = (update: Uint8Array, origin: unknown) => {
     if (origin === REMOTE) return
-    // A locked note's edits are encrypted before they reach the log or the outbox.
-    const save = key ? encryptBytes(key, update).then((enc) => store.writeDocUpdate(noteId, enc)) : store.writeDocUpdate(noteId, update)
-    void save.catch((e: unknown) => console.error("Could not save note edit", e))
+    saving = saving.then(() => save(update)).catch((e: unknown) => console.error("Could not save note edit", e))
   }
 
   const ready = loadNew().then(() => {
     doc.on("update", onUpdate)
   })
   const unsubscribe = store.onRemoteDocs((ids) => {
-    if (ids.includes(noteId)) void ready.then(loadNew)
+    if (ids.includes(docId)) void ready.then(loadNew)
   })
 
   return {
     doc,
     ready,
+    saved: () => saving,
     close() {
       unsubscribe()
       doc.off("update", onUpdate)
@@ -63,6 +85,9 @@ export function openNoteDoc(store: Store, noteId: string, key?: CryptoKey): Open
     },
   }
 }
+
+/** The original name, kept for text notes. */
+export const openNoteDoc = openDoc
 
 /** Plain text of a note body, for lists and search. */
 export function docPlainText(doc: Y.Doc, field = "default"): string {
