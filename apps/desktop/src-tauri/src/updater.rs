@@ -364,6 +364,19 @@ fn begin_download(g: &mut Inner) -> Result<Update, String> {
     Ok(update)
 }
 
+/// Only a downloaded update, and only once: Ready becomes Installing under the same lock, so a
+/// second press of Restart now cannot start a second install.
+fn begin_install(g: &mut Inner) -> Result<(Update, Vec<u8>), String> {
+    let UpdatePhase::Ready { version } = &g.phase else {
+        return Err("No update is ready to install yet.".into());
+    };
+    let version = version.clone();
+    let p = g.pending.as_ref().ok_or_else(|| "No update is ready to install yet.".to_string())?;
+    let out = (p.update.clone(), p.bytes.clone());
+    g.phase = UpdatePhase::Installing { version };
+    Ok(out)
+}
+
 async fn download(app: AppHandle, mut update: Update) {
     let _guard = BusyGuard(&app);
     update.timeout = Some(DOWNLOAD_TIMEOUT);
@@ -545,15 +558,9 @@ pub async fn download_update(window: Window, app: AppHandle) -> Result<UpdateSta
 #[tauri::command]
 pub async fn install_update(window: Window, app: AppHandle) -> Result<(), String> {
     from_update_window(&window)?;
-    let (update, bytes) = {
-        let g = state(&app).lock();
-        match (&g.phase, &g.pending) {
-            (UpdatePhase::Ready { .. }, Some(p)) => (p.update.clone(), p.bytes.clone()),
-            _ => return Err("No update is ready to install yet.".into()),
-        }
-    };
+    let (update, bytes) = begin_install(&mut state(&app).lock())?;
     let version = update.version.clone();
-    set_phase(&app, UpdatePhase::Installing { version: version.clone() });
+    changed(&app);
     log::info!("installing update {version}");
     // `install` checks the signature again before it replaces anything.
     if let Err(e) = update.install(&bytes) {
@@ -686,6 +693,18 @@ mod tests {
         assert!(!g.busy);
         g.phase = UpdatePhase::Ready { version: "0.2.0".into() };
         assert!(begin_download(&mut g).err().is_some_and(|e| e.contains("Restart now")));
+    }
+
+    #[test]
+    fn install_needs_a_downloaded_update() {
+        let mut g = inner();
+        assert!(begin_install(&mut g).is_err());
+        // Ready but nothing held in memory (cannot happen today): still refused, phase unchanged.
+        g.phase = UpdatePhase::Ready { version: "0.2.0".into() };
+        assert!(begin_install(&mut g).is_err());
+        assert_eq!(g.phase, UpdatePhase::Ready { version: "0.2.0".into() });
+        g.phase = UpdatePhase::Installing { version: "0.2.0".into() };
+        assert!(begin_install(&mut g).is_err(), "a second Restart now must not install again");
     }
 
     #[test]

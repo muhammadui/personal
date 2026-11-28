@@ -65,11 +65,12 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
   - The spike decides between loading the live site (UI updates with every web deploy) and bundling the build (needs cross-origin auth).
   - Done when: a macOS build opens, signs in, works with Wi-Fi off after a restart.
 - [x] **N-C2 Native extras:** tray icon with today's tasks, global shortcut for quick add, start at login, native notifications.
-- [ ] **N-C3 Self-updater as in Shop POS:**
+- [x] **N-C3 Self-updater as in Shop POS:**
   - signed `latest.json`;
   - "Update available" with three highlights, **Download and install**, **Read all changes** and **Later**;
   - a release workflow on a tag push builds macOS, Windows and Linux installers and publishes them.
-  - `docs/RELEASING.md` explains it in plain English.
+  - `docs/desktop-releasing.md` explains it in plain English.
+  - Before the first release the owner creates the signing key, the releases repo and three secrets (`docs/desktop-releasing.md`, "One-time setup"); the workflow refuses to run until then.
 
 ## Track D — server support for native apps (`apps/api`)
 - [x] **N-D1 Native sign-in:** Better Auth works for the native apps (no browser cookies). Same accounts, same rate limits, same allowlist.
