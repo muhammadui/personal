@@ -1,7 +1,6 @@
 import { newId } from "@personal/core"
 import Dexie, { liveQuery } from "dexie"
-import { PersonalDb, deleteLocalData, type Stored } from "./db"
-import { Store } from "./store"
+import { PersonalDb, Store, deleteLocalData, type Stored } from "@personal/client"
 
 /** N-A1 storage spike: does the real Dexie data layer work on React Native? */
 
