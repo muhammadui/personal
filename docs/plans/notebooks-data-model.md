@@ -90,7 +90,7 @@ export const notePageSchema = z.strictObject({
 R4 adds `started_at: opt(iso)` and `duration_ms: opt(int)` for audio.
 
 ### 3.5 Dexie (`packages/client/src/data/db.ts`)
-`this.version(2)` adds:
+`this.version(3)` adds (version 2 was taken by step 0's `unknown_records`):
 - `note_pages: "id, note_id, [note_id+rank]"`
 - device-only `page_cache: "page_id"` (`{page_id, state_hash, thumb: Blob, updated_at}`), never synced.
 
@@ -238,7 +238,7 @@ point i zz dx, zz dy, [zz dp], [varint dt]
 4. **Server changes protect the free limits** (section 10b).
 
 ## 9. Migration and order of work
-Nothing existing is rewritten: `kind` absent means a text note, Dexie v2 only adds tables, and no Postgres migration is needed.
+Nothing existing is rewritten: `kind` absent means a text note, Dexie v2 (step 0) and v3 only add tables, and no Postgres migration is needed.
 
 - **Step 0 (ships first):**
   - forward compatibility for unknown tables and kinds;
@@ -246,14 +246,14 @@ Nothing existing is rewritten: `kind` absent means a text note, Dexie v2 only ad
   - base64 encoding done in SQL;
   - multi-row insert of doc updates.
 - **Step 1:** ink codec (StrokeV1, PatchV1, CutV1, INK_PALETTE, INK_RENDER_OPTIONS v1) and `rank.ts`, with property tests.
-- **Step 2:** schemas, Dexie v2, purge changes (server and local), docs.
+- **Step 2:** schemas, Dexie v3, purge changes (server and local), docs.
 - **Step 3:** `packages/client/src/notebook/`:
   - notebook and page operations;
   - `openPageDoc`;
   - stroke, patch, cut and item helpers;
   - Lamport keys and UndoManager;
   - compaction that loads the doc and runs `encodeStateAsUpdate`, so erased strokes are garbage-collected (`Y.mergeUpdates` does not do this — prove it in a test);
-  - outbox coalescing per doc.
+  - outbox coalescing per doc (done in step 0 for plaintext rows; page docs reuse it).
 - **Step 4:** locks (resumable, sweep, thumbnail purge), per-page versions and retention, `search_text` derivation, export hooks.
 - **Step 5:** Gate property tests.
 - **Step 6:** performance benchmark and on-device measurement.

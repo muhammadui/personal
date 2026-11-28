@@ -68,6 +68,7 @@ POST /api/sync/push
         "rejected": [{ "id": string, "code": string, "message": string }],
         "serverVersion": number }
 ```
+- Coalescing: before pushing, the engine merges pending plaintext `doc_outbox` rows per note with `Y.mergeUpdates` under a fresh id (inputs up to 512 KB per merged row), in one Dexie transaction that also replaces those rows in the local log `doc_updates`. Typing offline then sends one doc update per note instead of one per keystroke. Not merged: any note with an encrypted row pending (merging needs the note key, which the engine never holds, and plaintext must never move after a lock snapshot), snapshot rows (`compactsUpTo`) and the rows queued before them. If a push's response was lost, the merged row repeats updates the server already has; Yjs applies them once, so this is harmless.
 - Rejected mutations are removed from the outbox, logged, and shown as a sync notice. They never block later mutations.
 - Network failure: keep the outbox, retry with exponential backoff (1 s → 60 s cap, with jitter).
 - 401: sync pauses until the user signs in again.

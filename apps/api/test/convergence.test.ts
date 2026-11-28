@@ -84,6 +84,15 @@ class SimDevice {
     return d
   }
 
+  /** Merge pending doc updates per note under a fresh id, as the client does before a push. */
+  coalesce() {
+    const byNote = new Map<string, DocUpdate[]>()
+    for (const d of this.docOutbox) byNote.set(d.noteId, [...(byNote.get(d.noteId) ?? []), d])
+    this.docOutbox = [...byNote].map(([noteId, list]) =>
+      list.length === 1 ? list[0]! : { id: newId(), noteId, update: bytesToBase64(Y.mergeUpdates(list.map((d) => base64ToBytes(d.update)))) },
+    )
+  }
+
   async sync(userId: string, duplicate: boolean) {
     if (!this.online) return
     while (this.outbox.length > 0 || this.docOutbox.length > 0) {
@@ -125,6 +134,7 @@ type Op =
   | { kind: "offline"; device: number }
   | { kind: "online"; device: number }
   | { kind: "sync"; device: number; duplicate: boolean }
+  | { kind: "coalesce"; device: number }
   | { kind: "tick"; ms: number }
 
 const dev = fc.integer({ min: 0, max: 2 })
@@ -144,6 +154,7 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
   fc.record({ kind: fc.constant("offline" as const), device: dev }),
   fc.record({ kind: fc.constant("online" as const), device: dev }),
   fc.record({ kind: fc.constant("sync" as const), device: dev, duplicate: fc.boolean() }),
+  fc.record({ kind: fc.constant("coalesce" as const), device: dev }),
   fc.record({ kind: fc.constant("tick" as const), ms: fc.integer({ min: 1, max: 120_000 }) }),
 )
 
@@ -199,6 +210,9 @@ async function runScenario(deviceCount: number, skews: number[], ops: Op[]) {
         break
       case "sync":
         await d.sync(userId, op.duplicate)
+        break
+      case "coalesce":
+        d.coalesce()
         break
     }
   }
