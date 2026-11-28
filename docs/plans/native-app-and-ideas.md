@@ -3,7 +3,7 @@
 Written 28 Nov 2026 for the owner. Two parts:
 
 1. **Every idea**, including nice-to-haves, each marked so you can pick.
-2. **The Flutter app**: how it works on phones, laptops and desktops, how it updates itself (as Shop POS does), what it costs, and in what order to build it.
+2. **The native apps**: how they work on phones, laptops and desktops, how it updates itself (as Shop POS does), what it costs, and in what order to build it.
 
 Nothing in this file is built yet, except where it says **Doing now**.
 
@@ -128,70 +128,79 @@ Key for the tables:
 
 ---
 
-## Part 2: the Flutter app
+## Part 2: the native apps
 
-### My honest recommendation first
+### The choice: wrap the app we have (decided 28 Nov 2026)
 
-Flutter is a good choice for you, and it matches where Shop POS is heading (your Flutter + Rust speed test). Know the trade-off: **Flutter means every screen and the sync engine get built a second time**. The web app stays as it is, for browsers.
+You left the choice to me. The native apps reuse the current app's screens and code, wrapped in a native shell:
+- **Capacitor** on phones (Android, iPhone, iPad).
+- **Tauri** on desktops (Windows, macOS, Linux). Shop POS desktop already uses Tauri.
 
-The alternative is Tauri 2, which Shop POS desktop already uses. It wraps the existing web app for phones and desktops, so almost nothing is rebuilt. But it feels less native on phones, and its phone support is younger.
+Flutter is not used. Here is why this works best:
 
-I plan for Flutter because you asked for it, and because it's the better long-term app. If you'd rather have native apps sooner and cheaper, say "Tauri" and I'll rewrite this part.
+| | Wrap the current app (chosen) | Flutter |
+|---|---|---|
+| Screens | Built once, already match your design kit | Every screen built again |
+| Sync engine (the part that must never lose data) | The same tested code everywhere | A second engine in another language that must behave identically forever |
+| Note editor | Works as it does today | No Flutter editor reads our note format; the riskiest part of the whole plan |
+| Tests | The 259 existing tests cover every platform | Most need writing again |
+| New features later | Added once, appear everywhere | Added twice (web and Flutter) |
+| Time to first installable app | Weeks | Months |
+| Feel | Like the current app; native where it matters (below) | Fully native drawing |
 
-### What the native app gives you that the web app can't
+The native parts you asked for still come with it, through small native plugins:
+- reminders that ring offline;
+- notification buttons;
+- Face ID / fingerprint;
+- share-into-app;
+- widgets;
+- tray icon and global shortcut on desktop.
 
-1. **Reminders that fire with no internet at all, phone locked.** The app hands every upcoming alert to the phone's own alarm system. They ring even if data has been off for days. This is the thing you said was critical. The web app can only do this while it is open.
+### What the native apps give you that the web app can't
+
+1. **Reminders that fire with no internet at all, phone locked.** The app hands every upcoming alert to the phone's own alarm system, so they ring even if data has been off for days. This is the thing you said was critical. The web app can only do this while it is open.
 2. Snooze and Done buttons right on the notification, on iPhone too.
 3. Face ID / fingerprint to open locked notes.
-4. Widgets, share-into-app, Siri/Assistant, global shortcut on desktop.
-5. Real files on desktop, a tray icon, and start at login.
-6. Handwriting with a stylus that feels right.
+4. Widgets (built natively, small), share-into-app, and Siri / Assistant shortcuts.
+5. On desktop: a tray icon, a global shortcut for quick add, start at login, and real files.
 
 ### Platforms
 
-| Platform | How it's shipped | Updates |
-|---|---|---|
-| Android | Google Play, and a direct download (APK) | Play Store updates, plus Shorebird patches (below) |
-| iPhone / iPad | App Store, TestFlight for testing | App Store updates, plus Shorebird patches |
-| macOS | Download from your site (signed and notarised by Apple) | Self-updating, like Shop POS |
-| Windows | Download from your site; optionally the Microsoft Store | Self-updating, like Shop POS |
-| Linux | AppImage / .deb from your site | Self-updating (AppImage) or by package |
-| Web | Stays the current React app at notes.muhammadbniu.com | Already updates itself |
+| Platform | Shell | How it's shipped | Updates |
+|---|---|---|---|
+| Android | Capacitor | Google Play, and a direct download (APK) | Over the air for app changes; Play Store for native changes |
+| iPhone / iPad | Capacitor | App Store, TestFlight for testing | Over the air for app changes; App Store for native changes |
+| macOS | Tauri | Download from your site, signed and notarised by Apple | Self-updating, like Shop POS |
+| Windows | Tauri | Download from your site | Self-updating, like Shop POS |
+| Linux | Tauri | AppImage / .deb from your site | Self-updating (AppImage) |
+| Web | none | notes.muhammadbniu.com, as today | Already updates itself |
 
 ### Over-the-air updates, as Shop POS does
 
-- **Desktop (Windows, macOS, Linux):** the same pattern as Shop POS.
-  - The app checks a small `latest.json` file on start and every 6 hours.
+- **Desktop:** the Shop POS pattern, copied.
+  - The app checks a small signed `latest.json` on start and every 6 hours.
   - It shows "Update available" with three highlights, and buttons for **Download and install**, **Read all changes** and **Later**.
   - It installs only files signed with our private key. A tag push builds and publishes everything through GitHub Actions.
-  - `docs/RELEASING.md` from Shop POS is copied almost word for word.
+  - `docs/RELEASING.md` from Shop POS is reused almost word for word.
 - **Phones:**
-  - Two kinds of update:
-    1. **Full updates** go through the stores. Apple usually reviews within a day.
-    2. **Shorebird patches** fix Flutter (Dart) code over the air in minutes, with no store review. Apple and Google allow this. Shorebird has a free tier; I'll check its limits before we rely on it.
-  - Patches can't change native parts: new permissions, new plugins, or the Rust core. Those need a full update.
+  - **App changes (screens and logic)** go out over the air. The app downloads the new version in the background and switches to it on the next open. The bundles are hosted for free on our own Cloudflare account, so there's no extra service to pay for.
+  - Apple and Google allow this for apps like ours, as long as the app's purpose doesn't change.
+  - **Native changes** (a new permission or a new plugin) go through the stores. That will be rare.
+  - **Safety:** if a new bundle fails to start, the app goes back to the previous one by itself.
 - **What's new screen:** every platform shows the release notes once after updating, from one shared `CHANGELOG.md`, as Shop POS does.
 
 ### How it's built
 
 ```
-apps/mobile          Flutter app: every screen, for phones and desktops
-packages/core-rs     Rust core: sync engine, HLC, note documents (yrs), encryption
-                     — called from Flutter through flutter_rust_bridge
-apps/api             unchanged server, plus native push (APNs for Apple, FCM for Android)
-packages/core        unchanged TypeScript core for the web app
+apps/app        unchanged React app (screens, sync engine, editor), now also aware it may run natively
+apps/mobile     Capacitor shell for Android and iPhone + native plugins
+apps/desktop    Tauri shell for Windows, macOS, Linux + updater
+apps/api        unchanged server, plus native push (APNs for Apple, FCM for Android)
 ```
 
-- **Same server, same account, same data.** The Flutter app talks the same sync protocol, so your Mac browser, iPhone app and Windows laptop all stay in sync.
-- **Note bodies:** the web app uses Yjs. The Rust library `yrs` comes from the Yjs project itself and reads and writes the same format, so a note edited in the browser and in the native app merges correctly.
-- **Two sync engines must behave the same.** I'll protect that with shared test files: the same list of edits fed to the TypeScript engine and the Rust engine must give identical results. The 5,000-run convergence test runs across both.
-- **Local storage:** SQLite on the device.
-- **Locked notes:** the same Argon2id key and AES-GCM encryption, checked against the web app's output.
-- **Design:** the same tokens (colours, spacing, fonts), turned into a Flutter theme from `docs/design/tokens.json`. Screens match the approved designs.
-
-### The hardest part, said up front
-
-**The note editor.** The web editor (TipTap) stores notes in a specific Yjs structure. No ready-made Flutter editor reads that structure. I'll build a bridge between a Flutter editor (likely `super_editor` or `appflowy_editor`) and that structure. It's the riskiest piece, so I'll build it **first** as a test, before any other screen. The same approach as your Shop POS speed test.
+- **Same server, same account, same data,** and the same sync code everywhere.
+- **Native reminders** use the same alert schedule the server and web app already share (`packages/core/src/alerts.ts`). Every device rings for the same alerts, and Done on one device clears the others.
+- **Local storage:** on phones, the app's data is kept in the app's own storage, which the phone does not clear the way browsers can. That's one more reason to use the native app on iPhone.
 
 ### Costs (this breaks the $0 rule in two places)
 
@@ -202,8 +211,8 @@ packages/core        unchanged TypeScript core for the web app
 | Microsoft Store | Free for individuals | Optional |
 | Windows code signing | Paid (optional) | Without it, Windows shows "Windows protected your PC" on first install, as Shop POS does today |
 | Firebase Cloud Messaging (Android push) | Free | |
-| Shorebird | Free tier | Phone patches |
-| GitHub Actions builds | Free for public repos | All installers (macOS builds use free macOS runners) |
+| Phone over-the-air updates | Free (self-hosted on Cloudflare) | |
+| GitHub Actions builds | Free for public repos | All installers |
 
 ### Order of work
 
@@ -211,19 +220,18 @@ Each phase ends with something you can install and test.
 
 | Phase | What | Gate to move on |
 |---|---|---|
-| N0 Proof | Rust core with yrs + sync. The Flutter editor test opens, edits and merges a real note made on the web. Speed check on an old Android phone and an old laptop. | A note edited offline in the browser and the test app merges with nothing lost |
-| N1 Core app | Sign-in, Today, tasks, lists, notes (no handwriting), search, settings. Desktop and Android first. | You use it daily for a week on Android or desktop with the web app alongside |
-| N2 Reminders native | Alarms handed to the phone (work offline), notification buttons, native push from the server | Every row of `docs/push-field-test.md` passes on the native app |
-| N3 Updates and release | Signed desktop self-updater, store listings, Shorebird, What's new, release workflow | A tag push produces every installer, and an installed app updates itself |
-| N4 iPhone | Same app on iPhone once the Apple account exists | TestFlight build passes the field test |
-| N5 Native extras | Face ID locks, widgets, share-into-app, tray icon, global shortcut, handwriting | Per feature |
+| N0 Android first | Capacitor shell for Android, sign-in, everything working as on the web, data in app storage | Installs on your Android phone (or an emulator), syncs with the web app |
+| N1 Native reminders | Alerts handed to the phone (work offline), notification buttons, native push from the server | Every row of `docs/push-field-test.md` passes on Android |
+| N2 Desktop | Tauri shell for Windows, macOS and Linux, signed self-updater, tray icon, global shortcut | An installed desktop app updates itself after a tag push |
+| N3 Phone updates and release | Over-the-air updates with automatic rollback, What's new, store listing, release workflow | A change reaches an installed phone without a store update |
+| N4 iPhone | Same shell on iPhone once the Apple account exists | TestFlight build passes the field test |
+| N5 Native extras | Face ID locks, widgets, share-into-app, Siri / Assistant shortcuts | Per feature |
 
 ### Decisions I need from you
 
-1. **Flutter or Tauri** for the native apps? My recommendation: Flutter, as you asked, if you're fine with the longer build.
-2. **Apple Developer account ($99/year)?** Without it, no native iPhone app. Android and desktops can come first either way.
-3. **Google Play ($25 once)**, or Android by direct download only?
-4. Which **ideas from Part 1** do you want, and in what order? My suggestion for next, before the native app:
+1. **Apple Developer account ($99/year)?** Without it, no native iPhone app. Android and desktops can come first either way.
+2. **Google Play ($25 once)**, or Android by direct download only?
+3. Which **ideas from Part 1** do you want, and in what order? My suggestion for next, before the native app:
    - folders and tags on screen;
    - the daily backup;
    - the locked-note recovery key;
