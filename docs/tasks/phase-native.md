@@ -47,11 +47,12 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
   - the existing TipTap + Yjs editor inside a native WebView;
   - the Y.Doc lives in the shared store, and updates cross the bridge as bytes;
   - locked notes unlock with PIN, then with Face ID / fingerprint (N-B7).
-- [ ] **N-B5 Native reminders:**
+- [x] **N-B5 Native reminders:**
   - every upcoming alert (`upcomingAlerts` from the shared code) is handed to the OS as a scheduled local notification;
   - rescheduled after every sync;
   - Done and Snooze buttons on the notification;
   - fires with data off and the phone locked.
+  - Done (2026-11-28): checked on the Android emulator (docs/push-field-test.md rows 12 and 13). Real push needs `google-services.json` and the APNs entitlement (docs/reminders.md "What the owner adds later"). Not yet tried on the iOS simulator.
 - [ ] **N-B6 Over-the-air updates:**
   - expo-updates with a self-hosted update server on Cloudflare (free);
   - signed bundles;
