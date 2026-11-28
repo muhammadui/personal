@@ -48,8 +48,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const startSession = useCallback(async (user: AuthUser) => {
     if (current.current?.user.id === user.id) {
-      current.current.engine.stop()
-      current.current.engine.start()
+      // Same account signing in again (e.g. after the session expired): keep the local store
+      // and outbox, clear the "Sign in again" pause and sync now. No reload needed.
+      void current.current.engine.resumeAfterSignIn()
       return
     }
     current.current?.engine.stop()
