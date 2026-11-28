@@ -2,7 +2,7 @@ import { Button, Chip, EmptyState, IconButton, List, SectionLabel } from "@perso
 import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { ChevronLeft, FileText, Folder, FolderPlus, Hash, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react"
-import { addNote, folderPath, notesInFolder, notesList, notesWithTag, openTasksWithTag, type Stored } from "@personal/client"
+import { addNote, filterNotes, folderPath, noteFolderLabel, notesInFolder, notesList, notesWithTag, openTasksWithTag, type Stored } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { FolderActions } from "../ui/folders/folder-actions"
@@ -81,23 +81,10 @@ export function NotesPage() {
     )
   }
 
-  // Folder names for each note, e.g. "Work · Meetings". Inside a folder, only the part below it.
-  const folderLabel = (n: Stored<"notes">) => {
-    if (!n.folder_id || n.folder_id === folder?.id) return undefined
-    const names = folderPath(folders, n.folder_id).map((f) => f.name)
-    const below = folder ? names.slice(path.length) : names
-    return below.length ? below.join(" · ") : undefined
-  }
+  const folderLabel = (n: Stored<"notes">) => noteFolderLabel(n, folders, folder)
 
   const q = query.trim().toLowerCase()
-  const filtered = (notes ?? []).filter(
-    (n) =>
-      (!pinnedOnly || n.pinned) &&
-      (!q ||
-        n.title.toLowerCase().includes(q) ||
-        (n.plain_text ?? "").toLowerCase().includes(q) ||
-        (noteTags.get(n.id) ?? []).some((t) => t.name.toLowerCase().includes(q.replace(/^#/, "")))),
-  )
+  const filtered = filterNotes(notes ?? [], { query, pinnedOnly, noteTags })
   const pinned = filtered.filter((n) => n.pinned)
   const rest = filtered.filter((n) => !n.pinned)
   const subfolders = tree.filter((n) => (folder ? n.parentAlive && n.folder.parent_id === folder.id : n.depth === 0))

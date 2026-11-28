@@ -1,22 +1,18 @@
 import { Button, EmptyState, List, RowButton, SectionLabel, Sheet } from "@personal/ui"
 import { CalendarDays, Check, ChevronDown } from "lucide-react"
 import { useState } from "react"
-import { upcomingTasks, type Stored } from "@personal/client"
+import { upcomingTasks, upcomingView } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
-import { dateLabel, dayDiff, longDateLabel, monthLabel } from "@personal/client"
+import { dateLabel, longDateLabel, monthLabel } from "@personal/client"
 import { HeaderStatus } from "../ui/header-status"
 import { useNow } from "../ui/hooks/use-now"
 import { useTimeZone } from "../ui/hooks/use-time-zone"
 import { PageHeader } from "../ui/page-header"
-import { addDaysYmd, todayYmd, toUtcIso, weekdayOf, type Ymd } from "@personal/client"
+import { todayYmd, toUtcIso, weekdayOf } from "@personal/client"
 import { TaskList } from "../ui/tasks/task-list"
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-const MONTHS_AHEAD = 6
-const DAY_MS = 86_400_000
-
-const daysBetween = (from: Ymd, to: Ymd) => Math.round((Date.UTC(to.year, to.month - 1, to.day) - Date.UTC(from.year, from.month - 1, from.day)) / DAY_MS)
 
 /** PhoneUpcoming / Upcoming: a 7-day strip, then open tasks grouped by day. */
 export function UpcomingPage() {
@@ -31,25 +27,7 @@ export function UpcomingPage() {
   const tasks = useLiveQuery(() => upcomingTasks(store.db, new Date(), timeZone), [store, timeZone, dayKey], null)
 
   const today = todayYmd(now, timeZone)
-  const months = Array.from({ length: MONTHS_AHEAD }, (_, i) => {
-    const m = today.month - 1 + i
-    return { year: today.year + Math.floor(m / 12), month: (m % 12) + 1 }
-  })
-  const shown = months[monthOffset] ?? months[0]!
-  // The strip starts tomorrow in this month, or on the 1st of a later month.
-  const firstDiff = monthOffset === 0 ? 1 : daysBetween(today, { year: shown.year, month: shown.month, day: 1 })
-  const strip = Array.from({ length: 7 }, (_, i) => addDaysYmd(today, firstDiff + i))
-  const groups = new Map<number, Stored<"tasks">[]>()
-  for (const t of tasks ?? []) {
-    const diff = dayDiff(new Date(t.due_at!), now, timeZone)
-    groups.set(diff, [...(groups.get(diff) ?? []), t])
-  }
-  const sections = [...groups.entries()].filter(([diff]) => (picked === null ? diff >= firstDiff : diff === picked))
-
-  const label = (diff: number, sample: Stored<"tasks">) => {
-    const date = dateLabel(sample.due_at!, now, timeZone)
-    return diff === 1 ? `Tomorrow · ${date}` : date
-  }
+  const { months, shown, strip, sections } = upcomingView(tasks ?? [], now, timeZone, monthOffset, picked)
 
   return (
     <>
@@ -68,14 +46,13 @@ export function UpcomingPage() {
         }
       />
       <div className="enter enter-1 flex gap-1.5">
-        {strip.map((d, i) => {
-          const diff = firstDiff + i
+        {strip.map(({ date: d, diff, hasTasks }) => {
           const on = picked === diff
           return (
             <button key={diff} type="button" aria-pressed={on} aria-label={dateLabel(toUtcIso(d, { hour: 12, minute: 0 }, timeZone), now, timeZone)} className={`strip-day ${on ? "is-on" : ""}`} onClick={() => setPicked(on ? null : diff)}>
               <span className="strip-dow">{DOW[weekdayOf(d)]}</span>
               <span className="strip-n">{d.day}</span>
-              <span className={`strip-dot ${groups.has(diff) ? "has" : ""}`} />
+              <span className={`strip-dot ${hasTasks ? "has" : ""}`} />
             </button>
           )
         })}
@@ -104,9 +81,9 @@ export function UpcomingPage() {
           ))}
         </List>
       </Sheet>
-      {sections.map(([diff, list], i) => (
+      {sections.map(({ diff, label, tasks: list }, i) => (
         <section key={diff} className={`flex flex-col gap-2 ${i < 6 ? `enter enter-${i + 2}` : ""}`}>
-          <SectionLabel>{label(diff, list[0]!)}</SectionLabel>
+          <SectionLabel>{label}</SectionLabel>
           <TaskList tasks={list} now={now} timeZone={timeZone} showList />
         </section>
       ))}

@@ -10,7 +10,7 @@ import { CalendarSection } from "../ui/settings/calendar-section"
 import { DataSection } from "../ui/settings/data-section"
 import { DevicesSection } from "../ui/settings/devices-section"
 import { NotificationsSection } from "../ui/settings/notifications-section"
-import { saveSettings } from "@personal/client"
+import { saveSettings, timeZoneChoices, timeZoneLabel } from "@personal/client"
 import { SignOutButton } from "../ui/settings/sign-out-button"
 import { SyncPanel } from "../ui/settings/sync-panel"
 import { applyTheme, type ThemeChoice } from "../ui/settings/theme"
@@ -29,13 +29,7 @@ export function SettingsPage() {
   const { settings, timeZone } = useSettings()
   const now = useNow()
   const sync = useSyncLabel()
-  const zones = useMemo(() => {
-    try {
-      return Intl.supportedValuesOf("timeZone")
-    } catch {
-      return [timeZone]
-    }
-  }, [timeZone])
+  const zones = useMemo(() => timeZoneChoices(timeZone), [timeZone])
   const theme = settings?.theme ?? "system"
 
   return (
@@ -74,7 +68,7 @@ export function SettingsPage() {
             <SelectInput id="tz" value={timeZone} onChange={(e) => void saveSettings(store, user.id, settings, { timezone: e.target.value })}>
               {zones.map((z) => (
                 <option key={z} value={z}>
-                  {z.replace(/_/g, " ")}
+                  {timeZoneLabel(z)}
                 </option>
               ))}
             </SelectInput>
