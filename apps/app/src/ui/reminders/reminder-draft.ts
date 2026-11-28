@@ -1,6 +1,5 @@
 import { utcToZoned } from "@personal/core"
-import type { StandaloneReminderInput } from "../../data/actions"
-import type { Stored } from "../../data/db"
+import type { StandaloneReminderInput, Stored } from "@personal/client"
 import { clockLabel, fromInputValues, toInputValues } from "../format"
 
 /** The standalone reminder form's values (quick add and the edit sheet). */

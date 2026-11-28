@@ -1,7 +1,6 @@
 import { Button, TaskRow } from "@personal/ui"
 import { useEffect, useRef, useState } from "react"
-import { completeTask, reopenTask } from "../../data/actions"
-import type { Stored } from "../../data/db"
+import { completeTask, reopenTask, type Stored } from "@personal/client"
 import { useStore } from "../../data/session"
 import { fromInputValues, isOverdue, toInputValues } from "../format"
 import { useToast } from "../shell/toast-provider"

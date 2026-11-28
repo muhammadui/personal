@@ -1,6 +1,6 @@
 import { EmptyState } from "@personal/ui"
 import { Flag } from "lucide-react"
-import { flaggedTasks } from "../data/queries"
+import { flaggedTasks } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { BackLink } from "../ui/back-link"

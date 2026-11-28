@@ -1,5 +1,4 @@
-import type { Stored } from "../../data/db"
-import type { SearchHit } from "../../data/search"
+import type { SearchHit, Stored } from "@personal/client"
 import { useStore } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
 

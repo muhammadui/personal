@@ -1,6 +1,6 @@
 import { createAuthClient } from "better-auth/react"
 import { emailOTPClient } from "better-auth/client/plugins"
-import { prehashPassword } from "./password"
+import { prehashPassword } from "@personal/client"
 
 /** Better Auth client. Same origin as the app, so cookies are first-party. */
 export const authClient = createAuthClient({

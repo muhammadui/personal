@@ -1,0 +1,29 @@
+{
+  "name": "@personal/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@personal/core": "workspace:*",
+    "dexie": "^4.4.7",
+    "hash-wasm": "^4.12.0",
+    "minisearch": "^7.2.0",
+    "uuid": "^14.0.3",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.7",
+    "jsdom": "^30.1.3",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

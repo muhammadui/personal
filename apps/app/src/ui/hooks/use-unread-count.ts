@@ -1,4 +1,4 @@
-import { unreadCount } from "../../data/queries"
+import { unreadCount } from "@personal/client"
 import { useStore } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
 

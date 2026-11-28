@@ -1,6 +1,5 @@
-import { liveQuery } from "dexie"
 import { useEffect, useMemo, useState } from "react"
-import { buildSearchDocs, SearchIndex, type SearchHit } from "./search"
+import { buildSearchDocs, liveQuery, SearchIndex, type SearchHit } from "@personal/client"
 import { useStore } from "./session"
 
 /** Search notes, tasks and tags offline. Re-indexes when the underlying tables change. */

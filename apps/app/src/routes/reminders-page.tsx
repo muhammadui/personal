@@ -1,7 +1,7 @@
 import { Button, EmptyState, List } from "@personal/ui"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { BellRing, Plus } from "lucide-react"
-import type { Stored } from "../data/db"
+import type { Stored } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { BackLink } from "../ui/back-link"

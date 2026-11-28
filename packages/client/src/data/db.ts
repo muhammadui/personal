@@ -1,5 +1,6 @@
 import type { HlcState, Mutation, SyncedTable, TableData } from "@personal/core"
 import Dexie, { type Table } from "dexie"
+import type { DatabaseAdapter } from "../platform"
 
 /** A synced record as stored on the device: its data, its id, and the per-field HLC map. */
 export type Stored<T extends SyncedTable> = TableData[T] & { id: string; _hlc: Record<string, string> }
@@ -16,6 +17,14 @@ export type LocalDocUpdate = { id: string; note_id: string; update: Uint8Array; 
 export type DocOutboxEntry = { seq?: number; id: string; note_id: string; update: Uint8Array; compacts_up_to?: number }
 export type SyncStateRow = { key: "cursor" | "hlc" | "device_id" | "last_sync_at"; value: unknown }
 export type { HlcState }
+
+/** Only pass the adapter fields that are set, so Dexie falls back to the globals for the rest. */
+function dexieOptions(database: DatabaseAdapter): DatabaseAdapter {
+  return {
+    ...(database.indexedDB ? { indexedDB: database.indexedDB } : {}),
+    ...(database.IDBKeyRange ? { IDBKeyRange: database.IDBKeyRange } : {}),
+  }
+}
 
 /**
  * One IndexedDB database per signed-in user (docs/sync.md): `personal-<userId>`.
@@ -40,8 +49,12 @@ export class PersonalDb extends Dexie {
   doc_outbox!: Table<DocOutboxEntry, number>
   sync_state!: Table<SyncStateRow, string>
 
-  constructor(public readonly userId: string) {
-    super(`personal-${userId}`)
+  /** `database` picks the IndexedDB implementation; leave it out to use the browser's. */
+  constructor(
+    public readonly userId: string,
+    database: DatabaseAdapter = {},
+  ) {
+    super(`personal-${userId}`, dexieOptions(database))
     this.version(1).stores({
       settings: "id",
       folders: "id, parent_id",
@@ -69,6 +82,7 @@ export class PersonalDb extends Dexie {
 }
 
 /** Delete every local trace of an account (sign-out). */
-export async function deleteLocalData(userId: string): Promise<void> {
-  await Dexie.delete(`personal-${userId}`)
+export async function deleteLocalData(userId: string, database?: DatabaseAdapter): Promise<void> {
+  if (database?.indexedDB) await new Dexie(`personal-${userId}`, dexieOptions(database)).delete()
+  else await Dexie.delete(`personal-${userId}`)
 }

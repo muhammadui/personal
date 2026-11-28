@@ -1,6 +1,6 @@
 import { EmptyState } from "@personal/ui"
 import { CircleCheck } from "lucide-react"
-import { completedTasks } from "../data/queries"
+import { completedTasks } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { BackLink } from "../ui/back-link"

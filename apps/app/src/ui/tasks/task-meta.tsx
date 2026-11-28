@@ -1,6 +1,6 @@
 import { Badge } from "@personal/ui"
 import { Bell, Clock, CloudOff, Flag, Repeat } from "lucide-react"
-import type { Stored } from "../../data/db"
+import type { Stored } from "@personal/client"
 import { dayDiff, dueLabel, isOverdue, timeLabel } from "../format"
 import { ListDot } from "../lists/list-dot"
 import { repeatShort } from "./repeat-options"

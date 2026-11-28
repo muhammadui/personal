@@ -1,6 +1,6 @@
 import { Button, Field, Sheet, TextInput } from "@personal/ui"
 import { useState, type FormEvent } from "react"
-import { addList } from "../../data/actions"
+import { addList } from "@personal/client"
 import { useStore } from "../../data/session"
 import { LIST_COLOURS } from "./list-colours"
 

@@ -1,4 +1,4 @@
-import type { Store } from "../../data/store"
+import type { Store } from "./store"
 
 /** Delete a list and its tasks (both go to Trash). */
 export async function deleteList(store: Store, listId: string): Promise<void> {

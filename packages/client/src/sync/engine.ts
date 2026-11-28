@@ -6,6 +6,7 @@ import {
   type PushResponse,
 } from "@personal/core"
 import type { Store } from "../data/store"
+import { globalTimers, staticEnvironment, type Environment, type TimerHandle, type Timers } from "../platform"
 
 export type SyncStatus = {
   online: boolean
@@ -18,10 +19,28 @@ export type SyncStatus = {
 }
 
 export type EngineOptions = {
+  // --- Network ---
+  /** Defaults to the global `fetch`. */
   fetch?: typeof fetch
+  /** Origin of the API, e.g. "https://notes.example.com". "" (the default) means same origin. */
   baseUrl?: string
-  /** Factory so tests can run without real sockets. Return null to disable. */
+  /** Cookie mode for API calls. The web app uses same-origin cookies (the default). */
+  credentials?: RequestCredentials
+  /** Extra headers for every API call, e.g. a bearer token on a phone. Called per request. */
+  headers?: () => Record<string, string> | Promise<Record<string, string>>
+  /**
+   * WebSocket origin, e.g. "wss://notes.example.com". Defaults to `baseUrl` with http(s)
+   * swapped for ws(s); with a same-origin `baseUrl` there is no socket unless this is set.
+   * `null` turns pokes off (the engine then polls every `pollMs`).
+   */
+  socketOrigin?: string | null
+  /** WebSocket factory, so tests can run without real sockets. Return null to disable. */
   openSocket?: (url: string) => WebSocket | null
+  // --- Environment ---
+  /** Online/offline and foreground events. Defaults to "always online, no events". */
+  environment?: Environment
+  timers?: Timers
+  // --- Tuning ---
   random?: () => number
   pollMs?: number
   debounceMs?: number
@@ -30,6 +49,13 @@ export type EngineOptions = {
 }
 
 const MAX_BACKOFF_MS = 60_000
+
+/** "https://x" → "wss://x"; anything that is not an absolute http(s) URL → null. */
+function socketOriginFor(baseUrl: string): string | null {
+  const m = /^(https?):\/\/([^/]+)/.exec(baseUrl)
+  if (!m) return null
+  return `${m[1] === "https" ? "wss" : "ws"}://${m[2]}`
+}
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -43,7 +69,7 @@ class HttpError extends Error {
  */
 export class SyncEngine {
   private status: SyncStatus = {
-    online: typeof navigator === "undefined" ? true : navigator.onLine,
+    online: true,
     syncing: false,
     connected: false,
     pending: 0,
@@ -55,9 +81,9 @@ export class SyncEngine {
   private running: Promise<void> | null = null
   private again = false
   private attempt = 0
-  private retryTimer: ReturnType<typeof setTimeout> | null = null
-  private pollTimer: ReturnType<typeof setInterval> | null = null
-  private debounceTimer: ReturnType<typeof setTimeout> | null = null
+  private retryTimer: TimerHandle | null = null
+  private pollTimer: TimerHandle | null = null
+  private debounceTimer: TimerHandle | null = null
   private socket: WebSocket | null = null
   private socketRetry = 0
   private stopped = true
@@ -68,6 +94,9 @@ export class SyncEngine {
   private readonly pollMs: number
   private readonly debounceMs: number
   private readonly backoffBaseMs: number
+  private readonly env: Environment
+  private readonly timers: Timers
+  private readonly socketOrigin: string | null
 
   constructor(
     private readonly store: Store,
@@ -79,6 +108,10 @@ export class SyncEngine {
     this.pollMs = opts.pollMs ?? 30_000
     this.debounceMs = opts.debounceMs ?? 500
     this.backoffBaseMs = opts.backoffBaseMs ?? 1000
+    this.env = opts.environment ?? staticEnvironment
+    this.timers = opts.timers ?? globalTimers
+    this.socketOrigin = opts.socketOrigin === undefined ? socketOriginFor(this.baseUrl) : opts.socketOrigin
+    this.status = { ...this.status, online: this.env.isOnline() }
   }
 
   getStatus = (): SyncStatus => this.status
@@ -101,23 +134,9 @@ export class SyncEngine {
       kick()
     }
     const offline = () => this.set({ online: false })
-    const visible = () => {
-      if (typeof document === "undefined" || document.visibilityState === "visible") kick()
-    }
-    if (typeof window !== "undefined") {
-      window.addEventListener("online", online)
-      window.addEventListener("offline", offline)
-      window.addEventListener("focus", kick)
-      document.addEventListener("visibilitychange", visible)
-      this.cleanups.push(() => {
-        window.removeEventListener("online", online)
-        window.removeEventListener("offline", offline)
-        window.removeEventListener("focus", kick)
-        document.removeEventListener("visibilitychange", visible)
-      })
-    }
+    this.cleanups.push(this.env.onOnline(online), this.env.onOffline(offline), this.env.onForeground(kick))
     this.cleanups.push(this.store.onLocalWrite(() => this.scheduleSoon()))
-    this.pollTimer = setInterval(() => {
+    this.pollTimer = this.timers.setInterval(() => {
       if (!this.status.connected) kick()
     }, this.pollMs)
     this.openSocket()
@@ -128,17 +147,17 @@ export class SyncEngine {
   stop(): void {
     this.stopped = true
     for (const c of this.cleanups.splice(0)) c()
-    if (this.pollTimer) clearInterval(this.pollTimer)
-    if (this.retryTimer) clearTimeout(this.retryTimer)
-    if (this.debounceTimer) clearTimeout(this.debounceTimer)
+    if (this.pollTimer) this.timers.clearInterval(this.pollTimer)
+    if (this.retryTimer) this.timers.clearTimeout(this.retryTimer)
+    if (this.debounceTimer) this.timers.clearTimeout(this.debounceTimer)
     this.socket?.close()
     this.socket = null
   }
 
   private scheduleSoon() {
     void this.refreshPending()
-    if (this.debounceTimer) clearTimeout(this.debounceTimer)
-    this.debounceTimer = setTimeout(() => void this.syncNow(), this.debounceMs)
+    if (this.debounceTimer) this.timers.clearTimeout(this.debounceTimer)
+    this.debounceTimer = this.timers.setTimeout(() => void this.syncNow(), this.debounceMs)
   }
 
   private async refreshPending() {
@@ -170,7 +189,7 @@ export class SyncEngine {
 
   private async runOnce(): Promise<void> {
     if (this.retryTimer) {
-      clearTimeout(this.retryTimer)
+      this.timers.clearTimeout(this.retryTimer)
       this.retryTimer = null
     }
     this.set({ syncing: true })
@@ -204,14 +223,15 @@ export class SyncEngine {
   private scheduleRetry() {
     if (this.stopped) return
     const delay = this.backoffDelay(this.attempt++)
-    this.retryTimer = setTimeout(() => void this.syncNow(), delay)
+    this.retryTimer = this.timers.setTimeout(() => void this.syncNow(), delay)
   }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
+    const auth = this.opts.headers ? await this.opts.headers() : {}
     const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
       ...init,
-      credentials: "same-origin",
-      headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+      credentials: this.opts.credentials ?? "same-origin",
+      headers: { "content-type": "application/json", ...auth, ...(init?.headers ?? {}) },
     })
     if (!res.ok) throw new HttpError(res.status, `Sync failed (${res.status})`)
     return (await res.json()) as T
@@ -271,29 +291,28 @@ export class SyncEngine {
   // --- WebSocket pokes -------------------------------------------------------------------
 
   private openSocket() {
-    if (this.stopped || this.socket || typeof location === "undefined") return
-    const proto = location.protocol === "https:" ? "wss:" : "ws:"
-    const url = `${proto}//${location.host}/api/ws?deviceId=${encodeURIComponent(this.store.deviceId)}`
-    const ws = this.opts.openSocket ? this.opts.openSocket(url) : new WebSocket(url)
+    if (this.stopped || this.socket || this.socketOrigin === null) return
+    const url = `${this.socketOrigin}/api/ws?deviceId=${encodeURIComponent(this.store.deviceId)}`
+    const ws = this.opts.openSocket ? this.opts.openSocket(url) : typeof WebSocket === "undefined" ? null : new WebSocket(url)
     if (!ws) return
     this.socket = ws
-    let ping: ReturnType<typeof setInterval> | null = null
+    let ping: TimerHandle | null = null
     ws.onopen = () => {
       this.socketRetry = 0
       this.set({ connected: true })
-      ping = setInterval(() => ws.readyState === 1 && ws.send("ping"), 45_000)
+      ping = this.timers.setInterval(() => ws.readyState === 1 && ws.send("ping"), 45_000)
       void this.syncNow()
     }
     ws.onmessage = (ev) => {
       if (typeof ev.data === "string" && ev.data.startsWith("{")) void this.syncNow()
     }
     ws.onclose = () => {
-      if (ping) clearInterval(ping)
+      if (ping) this.timers.clearInterval(ping)
       this.socket = null
       this.set({ connected: false })
       if (this.stopped || this.status.needsSignIn) return
       const delay = this.backoffDelay(this.socketRetry++)
-      setTimeout(() => this.openSocket(), delay)
+      this.timers.setTimeout(() => this.openSocket(), delay)
     }
     ws.onerror = () => ws.close()
   }

@@ -1,7 +1,7 @@
 import { List, RowButton, SectionLabel } from "@personal/ui"
 import { Download } from "lucide-react"
 import { useState } from "react"
-import { downloadExport } from "../../data/export"
+import { downloadExport } from "../../data/download-export"
 import { useStore } from "../../data/session"
 import { useToast } from "../shell/toast-provider"
 import { DeleteAccount } from "./delete-account"

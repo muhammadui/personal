@@ -3,7 +3,7 @@ import { TriangleAlert } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { useSession, useSessionContext } from "../../data/session"
 import { authClient } from "../../lib/auth-client"
-import { prehashPassword } from "../../lib/password"
+import { prehashPassword } from "@personal/client"
 
 /** Delete account: a danger button, then a sheet that asks for the password. */
 export function DeleteAccount() {

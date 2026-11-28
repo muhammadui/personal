@@ -1,5 +1,5 @@
 import { base64ToBytes, bytesToBase64 } from "@personal/core"
-import { argon2id } from "hash-wasm"
+import { argon2id } from "../argon2"
 
 /**
  * Locked-note encryption (docs/security.md): PIN or password → Argon2id with a per-note salt →
@@ -21,7 +21,6 @@ export async function deriveNoteKey(secret: string, saltB64: string): Promise<Cr
     iterations: 3,
     memorySize: 65_536,
     hashLength: 32,
-    outputType: "binary",
   })
   return crypto.subtle.importKey("raw", raw as BufferSource, { name: "AES-GCM" }, false, ["encrypt", "decrypt"])
 }

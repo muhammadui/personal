@@ -2,6 +2,7 @@ import { newId } from "@personal/core"
 import * as Y from "yjs"
 import type { Stored } from "../data/db"
 import type { Store } from "../data/store"
+import type { Environment, Unsubscribe } from "../platform"
 import { decryptBytes, deriveNoteKey, encryptBytes, isEncrypted, makeLockCheck, newSalt, verifyLockCheck, WrongPinError } from "./note-crypto"
 import { docPlainText } from "./note-docs"
 
@@ -9,15 +10,16 @@ export { WrongPinError }
 export const MIN_PIN_LENGTH = 4
 export const MAX_PIN_LENGTH = 8
 
-/** Keys of notes unlocked in this session. Forgotten when the app is hidden or reloaded. */
+/**
+ * Keys of notes unlocked in this session. Forgotten when the app is hidden or reloaded: the app
+ * calls `forgetUnlockedKeysWhenHidden` once at start-up with its environment.
+ */
 const unlocked = new Map<string, CryptoKey>()
-if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") unlocked.clear()
-  })
-}
 export const unlockedKey = (noteId: string) => unlocked.get(noteId)
 export const forgetUnlockedKeys = () => unlocked.clear()
+export function forgetUnlockedKeysWhenHidden(env: Pick<Environment, "onBackground">): Unsubscribe {
+  return env.onBackground(forgetUnlockedKeys)
+}
 
 async function readState(store: Store, noteId: string, key?: CryptoKey): Promise<Uint8Array> {
   const rows = await store.db.doc_updates.where("note_id").equals(noteId).toArray()

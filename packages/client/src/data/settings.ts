@@ -1,8 +1,8 @@
 import type { Settings } from "@personal/core"
 import { ids } from "@personal/core"
-import type { Stored } from "../../data/db"
-import { DEFAULT_TIMEZONE } from "../../data/queries"
-import type { Store } from "../../data/store"
+import type { Stored } from "./db"
+import { DEFAULT_TIMEZONE } from "./queries"
+import type { Store } from "./store"
 
 /**
  * Change settings fields. The server creates the record at sign-up; if it has not synced to
