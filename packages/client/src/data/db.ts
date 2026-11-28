@@ -15,6 +15,17 @@ export type OutboxEntry = {
 
 export type LocalDocUpdate = { id: string; note_id: string; update: Uint8Array; synced: 0 | 1; created_at: number }
 export type DocOutboxEntry = { seq?: number; id: string; note_id: string; update: Uint8Array; compacts_up_to?: number }
+/**
+ * A pulled row for a table this build does not know (a newer app version wrote it). Kept as-is,
+ * device only, and replayed through the normal merge once an upgraded build knows the table.
+ */
+export type UnknownRecord = {
+  table: string
+  id: string
+  data: Record<string, unknown>
+  fieldHlc: Record<string, string>
+  serverVersion: number
+}
 export type SyncStateRow = { key: "cursor" | "hlc" | "device_id" | "last_sync_at"; value: unknown }
 export type { HlcState }
 
@@ -48,6 +59,7 @@ export class PersonalDb extends Dexie {
   doc_updates!: Table<LocalDocUpdate, string>
   doc_outbox!: Table<DocOutboxEntry, number>
   sync_state!: Table<SyncStateRow, string>
+  unknown_records!: Table<UnknownRecord, [string, string]>
 
   /** `database` picks the IndexedDB implementation; leave it out to use the browser's. */
   constructor(
@@ -74,6 +86,13 @@ export class PersonalDb extends Dexie {
       doc_outbox: "++seq, id, note_id",
       sync_state: "key",
     })
+    // v2: forward compatibility (docs/sync.md "Unknown tables"). Only adds a device-only table.
+    this.version(2).stores({ unknown_records: "[table+id], table" })
+  }
+
+  /** True if this database has a local table for `name` (used to tell known from unknown tables). */
+  hasTable(name: string): boolean {
+    return this.tables.some((t) => t.name === name)
   }
 
   recordTable<T extends SyncedTable>(table: T): Table<Stored<T>, string> {

@@ -81,6 +81,13 @@ GET /api/sync/pull?since=<serverVersion>&limit=1000
 ```
 - Loop while `hasMore`. A device offline for weeks pulls the same way.
 
+### Unknown tables and note kinds (forward compatibility)
+A newer build may sync tables or fields an older build does not know (e.g. `note_pages`, `notes.kind`). An older build must keep syncing:
+- `Store.applyRemote` never throws for a pulled row whose table this build does not sync (or has no Dexie table for). The row goes into the device-only Dexie table `unknown_records` (key `[table+id]`; `data`, `fieldHlc`, `serverVersion`), merged per field like any row, and the cursor still advances.
+- When the store opens (`openUserStore`), rows in `unknown_records` whose table this build now knows are merged into their table with the normal per-field rule and deleted, in one transaction. Rows for tables still unknown stay.
+- Pulled rows are not schema-validated on the device (the server validated them), so unknown fields such as `kind` are stored as they are.
+- A note whose `kind` is set to anything other than `"text"` opens read-only with "Update the app to open this note."
+
 ### Triggers
 - On app start, on regaining network (`online` event), on window focus, on WebSocket poke, after every local write (debounced 500 ms).
 - Polling every 30 s while the app is open if the WebSocket is down.

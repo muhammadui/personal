@@ -2,7 +2,7 @@ import { Button, Card, Dialog, EmptyState, IconButton, SectionLabel, SyncStatus 
 import { useNavigate, useParams } from "@tanstack/react-router"
 import { Bell, ChevronLeft, FileText, Lock, MoreHorizontal, Pin, PinOff } from "lucide-react"
 import { useEffect, useState } from "react"
-import { activeReminderFor, cancelReminder, lockNote, removeLock, setReminder, unlockedKey, type Stored } from "@personal/client"
+import { activeReminderFor, cancelReminder, isOpenableNote, lockNote, removeLock, setReminder, unlockedKey, type Stored } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { dueLabel, editedLabel } from "../ui/format"
@@ -46,7 +46,7 @@ export function NotePage() {
   const reminder = useLiveQuery(() => activeReminderFor(store.db, noteId), [store, noteId], undefined)
 
   useEffect(() => {
-    if (note && !note.deleted_at) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
+    if (note && !note.deleted_at && isOpenableNote(note)) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
     // Only when a note is opened, not on every change to it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, note?.id])
@@ -65,6 +65,23 @@ export function NotePage() {
       <EmptyState icon={<FileText size={24} strokeWidth={2} aria-hidden />} title="This note was deleted">
         Restore it from Trash if you need it back.
       </EmptyState>
+    )
+  }
+
+  // A kind of note from a newer version of the app (e.g. a notebook): read-only here.
+  if (!isOpenableNote(note)) {
+    return (
+      <div className="flex flex-col gap-3">
+        <header className="-mx-3 flex items-center gap-1 md:mx-0 md:gap-2.5">
+          <button type="button" className="btn btn-ghost" style={{ padding: "0 8px", gap: 2, color: "var(--text-accent)" }} onClick={() => void navigate({ to: "/notes" })}>
+            <ChevronLeft size={20} strokeWidth={2} aria-hidden />
+            Notes
+          </button>
+        </header>
+        <EmptyState icon={<FileText size={24} strokeWidth={2} aria-hidden />} title={note.title || "Untitled"}>
+          Update the app to open this note.
+        </EmptyState>
+      </div>
     )
   }
 

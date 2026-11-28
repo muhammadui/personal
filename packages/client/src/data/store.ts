@@ -7,6 +7,7 @@ import {
   newId,
   receiveHlc,
   serializeHlc,
+  SYNCED_TABLES,
   tickHlc,
   validateFields,
   type HlcState,
@@ -16,13 +17,16 @@ import {
   type SyncedTable,
   type TableData,
 } from "@personal/core"
-import type { PersonalDb, Stored } from "./db"
+import type { PersonalDb, Stored, UnknownRecord } from "./db"
 
 export class WriteError extends Error {
   override name = "WriteError"
 }
 
 type Listener = (noteIds: string[]) => void
+
+/** The tables this build syncs. Tests pass a smaller set to simulate an older build. */
+const KNOWN_TABLES: ReadonlySet<string> = new Set(SYNCED_TABLES)
 
 /** Split a stored row into its data and its HLC map. */
 function split<T extends SyncedTable>(row: Stored<T> | undefined) {
@@ -43,7 +47,33 @@ export class Store {
     readonly db: PersonalDb,
     readonly deviceId: string,
     private readonly now: () => number = Date.now,
+    private readonly knownTables: ReadonlySet<string> = KNOWN_TABLES,
   ) {}
+
+  /** A pulled table is applied only if this build syncs it and has a local table for it. */
+  isKnownTable(table: string): table is SyncedTable {
+    return this.knownTables.has(table) && this.db.hasTable(table)
+  }
+
+  /** Merge one remote row into its local table and advance the clock past its stamps. */
+  private async mergeRow(table: SyncedTable, id: string, remote: { data: Record<string, unknown>; fieldHlc: Record<string, string> }, clock: HlcState): Promise<HlcState> {
+    const records = this.db.recordTable(table)
+    const current = split(await records.get(id))
+    const { state, changed } = mergeRemote(current, remote)
+    if (changed) await records.put({ id, ...state.data, _hlc: state.fieldHlc } as Stored<typeof table>)
+    return this.advance(clock, remote.fieldHlc)
+  }
+
+  private advance(clock: HlcState, fieldHlc: Record<string, string>): HlcState {
+    const top = maxHlc(fieldHlc)
+    if (!top) return clock
+    try {
+      return receiveHlc(clock, top, this.now())
+    } catch {
+      // A stamp more than 24 h ahead is ignored for the clock; the data still merges.
+      return clock
+    }
+  }
 
   onLocalWrite(fn: () => void): () => void {
     this.writeListeners.add(fn)
@@ -122,24 +152,22 @@ export class Store {
     for (const fn of this.writeListeners) fn()
   }
 
-  /** Apply a pulled page: per-field LWW for records, append for doc updates, advance the clock. */
+  /**
+   * Apply a pulled page: per-field LWW for records, append for doc updates, advance the clock.
+   * Rows for a table this build does not know never abort the page: they are kept in
+   * `unknown_records` (merged per field like any row) and the cursor still advances.
+   */
   async applyRemote(changes: PulledRecord[], docs: PulledDoc[], cursor: number): Promise<void> {
-    const tables = [...new Set(changes.map((c) => c.table))].map((t) => this.db.recordTable(t))
-    await this.db.transaction("rw", [...tables, this.db.doc_updates, this.db.sync_state], async () => {
+    const tables = [...new Set(changes.map((c) => c.table as string))].filter((t) => this.isKnownTable(t)).map((t) => this.db.recordTable(t as SyncedTable))
+    await this.db.transaction("rw", [...tables, this.db.unknown_records, this.db.doc_updates, this.db.sync_state], async () => {
       const hlcRow = await this.db.sync_state.get("hlc")
       let clock = (hlcRow?.value as HlcState | undefined) ?? createHlc(this.deviceId, this.now())
       for (const c of changes) {
-        const records = this.db.recordTable(c.table)
-        const current = split(await records.get(c.id))
-        const { state, changed } = mergeRemote(current, { data: c.data, fieldHlc: c.fieldHlc })
-        if (changed) await records.put({ id: c.id, ...state.data, _hlc: state.fieldHlc } as Stored<typeof c.table>)
-        const top = maxHlc(c.fieldHlc)
-        if (top) {
-          try {
-            clock = receiveHlc(clock, top, this.now())
-          } catch {
-            // A stamp more than 24 h ahead is ignored for the clock; the data still merges.
-          }
+        const remote = { data: c.data ?? {}, fieldHlc: c.fieldHlc ?? {} }
+        if (this.isKnownTable(c.table)) {
+          clock = await this.mergeRow(c.table, c.id, remote, clock)
+        } else {
+          clock = await this.keepUnknown({ table: String(c.table), id: String(c.id), ...remote, serverVersion: c.serverVersion }, clock)
         }
       }
       for (const d of docs) {
@@ -152,6 +180,43 @@ export class Store {
     })
     const noteIds = [...new Set(docs.map((d) => d.noteId))]
     if (noteIds.length > 0) for (const fn of this.docListeners) fn(noteIds)
+  }
+
+  private async keepUnknown(row: UnknownRecord, clock: HlcState): Promise<HlcState> {
+    const existing = await this.db.unknown_records.get([row.table, row.id])
+    const { state } = mergeRemote(existing ? { data: existing.data, fieldHlc: existing.fieldHlc } : undefined, row)
+    await this.db.unknown_records.put({
+      table: row.table,
+      id: row.id,
+      data: state.data,
+      fieldHlc: state.fieldHlc,
+      serverVersion: Math.max(row.serverVersion, existing?.serverVersion ?? 0),
+    })
+    return this.advance(clock, row.fieldHlc)
+  }
+
+  /**
+   * After an upgrade: apply kept rows whose table this build now knows, through the normal
+   * per-field merge, and delete them, in one transaction. Rows for still-unknown tables stay.
+   * Returns how many rows were applied.
+   */
+  async replayUnknownRecords(): Promise<number> {
+    const tables = [...new Set((await this.db.unknown_records.orderBy("table").uniqueKeys()) as string[])].filter((t) => this.isKnownTable(t))
+    if (tables.length === 0) return 0
+    let applied = 0
+    const records = tables.map((t) => this.db.recordTable(t as SyncedTable))
+    await this.db.transaction("rw", [...records, this.db.unknown_records, this.db.sync_state], async () => {
+      const hlcRow = await this.db.sync_state.get("hlc")
+      let clock = (hlcRow?.value as HlcState | undefined) ?? createHlc(this.deviceId, this.now())
+      for (const table of tables as SyncedTable[]) {
+        const rows = await this.db.unknown_records.where("table").equals(table).toArray()
+        for (const r of rows) clock = await this.mergeRow(table, r.id, { data: r.data, fieldHlc: r.fieldHlc }, clock)
+        await this.db.unknown_records.bulkDelete(rows.map((r) => [r.table, r.id] as [string, string]))
+        applied += rows.length
+      }
+      await this.db.sync_state.put({ key: "hlc", value: clock })
+    })
+    return applied
   }
 
   async cursor(): Promise<number> {
