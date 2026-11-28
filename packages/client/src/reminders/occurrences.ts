@@ -33,9 +33,10 @@ export type PendingAlert = Occurrence & { offsetMin: number; at: string; key: st
 
 /**
  * Every alert (early alerts, the time, repeats) of unacknowledged occurrences that is still to
- * come within the next 24 hours. Pure, so it is tested directly.
+ * come within the horizon (default the next 24 hours; the phone schedules 7 days ahead with the
+ * OS). Pure, so it is tested directly.
  */
-export function upcomingAlerts(reminders: Stored<"reminders">[], acked: Set<string>, now: number): PendingAlert[] {
+export function upcomingAlerts(reminders: Stored<"reminders">[], acked: Set<string>, now: number, horizonMs: number = HORIZON_MS): PendingAlert[] {
   const out: PendingAlert[] = []
   for (const r of reminders) {
     if (r.status !== "scheduled" || r.deleted_at) continue
@@ -43,12 +44,12 @@ export function upcomingAlerts(reminders: Stored<"reminders">[], acked: Set<stri
     let guard = 0
     while (at && guard++ < 10_000) {
       const alerts = occurrenceAlerts(r.id, at, r)
-      if (Date.parse(alerts[0]!.at) > now + HORIZON_MS) break
+      if (Date.parse(alerts[0]!.at) > now + horizonMs) break
       const occurrenceId = ids.reminderOccurrence(r.id, at)
       if (!acked.has(occurrenceId)) {
         for (const a of alerts) {
           const t = Date.parse(a.at)
-          if (t > now && t <= now + HORIZON_MS) out.push({ reminder: r, fireAt: at, occurrenceId, offsetMin: a.offsetMin, at: a.at, key: a.key })
+          if (t > now && t <= now + horizonMs) out.push({ reminder: r, fireAt: at, occurrenceId, offsetMin: a.offsetMin, at: a.at, key: a.key })
         }
       }
       at = r.recurrence_rule ? nextOccurrence(r.recurrence_rule, at, r.timezone) : null

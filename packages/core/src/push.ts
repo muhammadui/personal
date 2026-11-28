@@ -7,6 +7,8 @@ import { z } from "zod"
 
 /** Notification category the phone app registers with the Done and Snooze buttons. */
 export const NATIVE_NOTIFICATION_CATEGORY = "reminder"
+/** Android notification channel for reminders (high importance, reminder vibration). */
+export const NATIVE_NOTIFICATION_CHANNEL = "reminders"
 
 const deviceId = z.string().regex(/^[A-Za-z0-9_]{1,64}$/)
 
