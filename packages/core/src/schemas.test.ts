@@ -11,6 +11,7 @@ const valid: Record<SyncedTable, Record<string, unknown>> = {
   settings: { ...base, theme: "system", timezone: "Africa/Lagos", default_reminder_time: "09:00", week_start: 1 },
   folders: { ...base, name: "Work", sort_order: 1, parent_id: null },
   notes: { ...base, title: "Hello", pinned: false, favourite: false, locked: false, plain_text: "hi" },
+  note_pages: { ...base, note_id: u(), rank: "V", paper: "lined", bookmarked: false, width_pt: 595.28, height_pt: 841.89 },
   note_versions: { ...base, note_id: u(), snapshot: "AAAA", reason: "hourly" },
   lists: { ...base, name: "Inbox", sort_order: 0, is_inbox: true },
   tasks: { ...base, title: "Pay bill", due_at: now, due_has_time: true, priority: "high", status: "open", flagged: false, sort_order: 1 },
@@ -27,6 +28,7 @@ const invalid: Record<SyncedTable, Record<string, unknown>> = {
   settings: { ...valid.settings, theme: "neon" },
   folders: { ...valid.folders, name: "" },
   notes: { ...valid.notes, pinned: "yes" },
+  note_pages: { ...valid.note_pages, rank: "a-b" },
   note_versions: { ...valid.note_versions, reason: "random" },
   lists: { ...valid.lists, sort_order: Number.POSITIVE_INFINITY },
   tasks: { ...valid.tasks, priority: "urgent" },
@@ -89,5 +91,28 @@ describe("deterministic ids", () => {
     expect(ids.inbox("user-1")).toBe(ids.inbox("user-1"))
     expect(ids.inbox("user-1")).not.toBe(ids.inbox("user-2"))
     expect(ids.settings("abc")).toBe("abc")
+  })
+})
+
+describe("notebook schemas", () => {
+  it("notes accept a kind and cover; existing notes without them stay valid", () => {
+    expect(validateRecord("notes", { ...valid.notes, kind: "notebook", cover: "cover-navy", cover_attachment_id: null }).success).toBe(true)
+    expect(validateRecord("notes", valid.notes).success).toBe(true)
+    expect(validateFields("notes", { kind: "scrapbook" }).success).toBe(false)
+  })
+
+  it("note pages validate paper, size, rank and colour tokens", () => {
+    expect(validateRecord("note_pages", { ...valid.note_pages, width_pt: null, height_pt: null }).success).toBe(true)
+    expect(validateFields("note_pages", { paper: "graph" }).success).toBe(false)
+    expect(validateFields("note_pages", { rank: "" }).success).toBe(false)
+    expect(validateFields("note_pages", { rank: "x".repeat(65) }).success).toBe(false)
+    expect(validateFields("note_pages", { width_pt: 20_000 }).success).toBe(false)
+    expect(validateFields("note_pages", { tab_colour: "x".repeat(33) }).success).toBe(false)
+    expect(validateFields("note_pages", { search_text: "a".repeat(20_001) }).success).toBe(false)
+  })
+
+  it("note versions may name a page", () => {
+    expect(validateRecord("note_versions", { ...valid.note_versions, page_id: u() }).success).toBe(true)
+    expect(validateFields("note_versions", { page_id: "page-1" }).success).toBe(false)
   })
 })

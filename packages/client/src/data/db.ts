@@ -13,6 +13,7 @@ export type OutboxEntry = {
   last_error?: string
 }
 
+/** `note_id` is the doc id: a note or a notebook page. */
 export type LocalDocUpdate = { id: string; note_id: string; update: Uint8Array; synced: 0 | 1; created_at: number }
 export type DocOutboxEntry = { seq?: number; id: string; note_id: string; update: Uint8Array; compacts_up_to?: number }
 /**
@@ -26,6 +27,11 @@ export type UnknownRecord = {
   fieldHlc: Record<string, string>
   serverVersion: number
 }
+/**
+ * Device-only cache of a page's thumbnail (docs/plans/notebooks-data-model.md 3.5). Never synced,
+ * never written for a locked notebook, and deleted when a notebook is locked.
+ */
+export type PageCacheRow = { page_id: string; state_hash: string; thumb: Blob | Uint8Array; updated_at: number }
 export type SyncStateRow = { key: "cursor" | "hlc" | "device_id" | "last_sync_at"; value: unknown }
 export type { HlcState }
 
@@ -45,6 +51,7 @@ export class PersonalDb extends Dexie {
   settings!: Table<Stored<"settings">, string>
   folders!: Table<Stored<"folders">, string>
   notes!: Table<Stored<"notes">, string>
+  note_pages!: Table<Stored<"note_pages">, string>
   note_versions!: Table<Stored<"note_versions">, string>
   lists!: Table<Stored<"lists">, string>
   tasks!: Table<Stored<"tasks">, string>
@@ -60,6 +67,7 @@ export class PersonalDb extends Dexie {
   doc_outbox!: Table<DocOutboxEntry, number>
   sync_state!: Table<SyncStateRow, string>
   unknown_records!: Table<UnknownRecord, [string, string]>
+  page_cache!: Table<PageCacheRow, string>
 
   /** `database` picks the IndexedDB implementation; leave it out to use the browser's. */
   constructor(
@@ -88,6 +96,9 @@ export class PersonalDb extends Dexie {
     })
     // v2: forward compatibility (docs/sync.md "Unknown tables"). Only adds a device-only table.
     this.version(2).stores({ unknown_records: "[table+id], table" })
+    // v3: notebooks. Synced page records and the device-only thumbnail cache. `doc_updates.note_id`
+    // now means "doc id": a note, or a notebook page.
+    this.version(3).stores({ note_pages: "id, note_id, [note_id+rank]", page_cache: "page_id" })
   }
 
   /** True if this database has a local table for `name` (used to tell known from unknown tables). */
