@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Personal</title>
+    <link rel="stylesheet" href="update.css" />
+  </head>
+  <body>
+    <!-- The update window of the desktop shell (src-tauri/src/updater.rs). update.js fills it. -->
+    <main class="panel" aria-live="polite">
+      <header class="head">
+        <span class="icon" id="icon" aria-hidden="true"></span>
+        <div class="head-text">
+          <h1 id="title">Checking for updates…</h1>
+          <p class="meta" id="subtitle"></p>
+        </div>
+      </header>
+      <div class="body" id="body"></div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <footer class="actions" id="actions"></footer>
+    </main>
+    <script src="update.js"></script>
+  </body>
+</html>

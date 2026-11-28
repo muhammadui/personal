@@ -4,7 +4,10 @@
   "app": {
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:4173",
-      "capabilities": ["site-local"]
+      "capabilities": [
+        "site-local",
+        "update"
+      ]
     }
   }
 }

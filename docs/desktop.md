@@ -25,10 +25,11 @@ What option 2 would need in `apps/api`: CORS with credentials for `tauri://local
   - `personalDesktop.platform` is `"macos"`, `"windows"` or `"linux"`. `personalDesktop.version` is the shell version.
   The site may call only `notify` and `page_ready`. Plugin commands are refused (checked: calling `plugin:notification|notify` from the site gets "not allowed").
 - **Offline page.** If the site has not loaded within 20 seconds (no network and nothing cached), the window shows `fallback/index.html`: "Can't reach Personal". It retries when the computer comes back online, every 30 seconds, and when you press Try again. Once the site has been opened, the service worker serves it offline and this page does not appear.
-- **Tray.** Open Personal, Quick add, Open at login (a checkbox, off by default), Quit Personal. On macOS a click on the tray icon opens the menu. On Windows and Linux a click opens the window.
+- **Tray.** Open Personal, Quick add, Open at login (a checkbox, off by default), Check for updates…, Quit Personal. On macOS a click on the tray icon opens the menu. On Windows and Linux a click opens the window.
 - **Close.** Closing the window hides it. The app keeps running in the tray, so the page's reminder timers keep firing. Quit from the tray (or Cmd+Q on macOS).
 - **Quick add.** `Cmd+Shift+Space` (macOS) or `Ctrl+Shift+Space` (Windows, Linux), from any app, and the tray item. Both show the window and dispatch the web app's own event `personal:ui` with `{ type: "quick-add" }` (`apps/app/src/ui/shell/events.ts`). If another app already owns the shortcut, the shell logs it and carries on.
 - **Open at login.** Off until turned on from the tray (`tauri-plugin-autostart`: a LaunchAgent on macOS, the registry Run key on Windows, an XDG autostart entry on Linux). The login item starts the app with `--hidden`: the page loads in the background and the window stays closed.
+- **Updates.** The shell checks for a newer version and shows its own small window (`fallback/update.html`), never the site. See `desktop-releasing.md`.
 - **One copy.** Opening the app a second time brings back the running window (`tauri-plugin-single-instance`).
 
 ## Where the data lives
@@ -74,7 +75,9 @@ Need Rust (`rustup`) and, on Linux, the [Tauri system packages](https://v2.tauri
 
 - `pnpm --filter desktop desktop:dev`: run the shell against the live site
 - `pnpm --filter desktop desktop:build`: build the installer for this computer (macOS: `.app` and `.dmg` in `apps/desktop/src-tauri/target/release/bundle/`)
-- `pnpm --filter desktop desktop:test`: Rust unit tests (navigation rules, bridge, quick-add event)
+- `pnpm --filter desktop desktop:test`: Rust unit tests (navigation rules, bridge, quick-add event, updater, changelog) and the release-script tests
+- `pnpm --filter desktop desktop:lint`: `cargo clippy` with warnings as errors
+- `pnpm --filter desktop bump 0.2.0`: set the desktop version everywhere (`desktop-releasing.md`)
 
 ### Testing against a local build
 

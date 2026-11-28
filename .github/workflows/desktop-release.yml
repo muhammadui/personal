@@ -1,0 +1,304 @@
+name: Desktop release
+
+# Push a tag like desktop-v0.2.0 to publish a desktop update (docs/desktop-releasing.md).
+# Web deploys never start this: it runs only for desktop-v* tags.
+#
+# The PUBLIC repo muhammadui/personal-desktop-releases only ever receives latest.json, README.md,
+# CHANGELOG.md, the update files (*.app.tar.gz, *.exe, *.AppImage, *.deb) with their signatures
+# (*.sig), the Mac disk image (*.dmg) and first-install copies under permanent names. The checks
+# in apps/desktop/scripts/release/check-staging.mjs refuse anything else.
+#
+# Secrets: TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD are seen only by the
+# "Sign" steps, after the build steps have finished, so build scripts and npm packages never see
+# them. RELEASES_DEPLOY_KEY is seen only by the final push step.
+on:
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+env:
+  DESKTOP: apps/desktop
+  TAURI_DIR: apps/desktop/src-tauri
+
+jobs:
+  version:
+    name: Check the tag, versions, notes and public key
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Fails loudly when the updater public key is still the placeholder.
+      - id: v
+        run: node apps/desktop/scripts/release/check-version.mjs "$GITHUB_REF_NAME"
+
+  test:
+    name: Tests
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the Tauri system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/desktop/src-tauri -> target"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: cargo test --manifest-path "$TAURI_DIR/Cargo.toml"
+      - run: cargo clippy --manifest-path "$TAURI_DIR/Cargo.toml" --all-targets -- -D warnings
+      - run: node --test apps/desktop/scripts/release/release.test.mjs
+
+  build-mac:
+    name: Build macOS (Universal)
+    needs: version
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BUNDLE: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/desktop/src-tauri -> target"
+          key: mac-universal
+      - run: pnpm install --frozen-lockfile
+      # Ad-hoc signed (no Apple Developer account): the first open needs right-click > Open.
+      - name: Build the app and the disk image
+        run: pnpm --filter desktop tauri build --target universal-apple-darwin --bundles app,dmg
+      - name: Pack the app for updates and set the disk image aside
+        run: |
+          set -euo pipefail
+          mkdir -p out/update
+          pkg="out/update/personal_${VERSION}_mac-universal.app.tar.gz"
+          # No AppleDouble (._*) entries: the updater refuses to unpack them.
+          COPYFILE_DISABLE=1 tar --no-xattrs -czf "$pkg" -C "$BUNDLE/macos" Personal.app
+          if tar -tzf "$pkg" | grep -q '\._'; then
+            echo "::error::$pkg contains AppleDouble files."
+            exit 1
+          fi
+          shopt -s nullglob
+          dmgs=("$BUNDLE"/dmg/*.dmg)
+          if [ "${#dmgs[@]}" -ne 1 ]; then
+            echo "::error::Expected one disk image in $BUNDLE/dmg."
+            exit 1
+          fi
+          cp "${dmgs[0]}" "out/update/personal_${VERSION}_mac-universal.dmg"
+      # The signature names the version, so a tampered latest.json cannot offer an older build as
+      # a newer one (the app sets requireSignedVersion).
+      - name: Sign the update
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          f="$GITHUB_WORKSPACE/out/update/personal_${VERSION}_mac-universal.app.tar.gz"
+          pnpm --filter desktop exec tauri signer sign --app-version "$VERSION" "$f" > /dev/null
+          test -s "$f.sig"
+          ls -l out/update
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-update-mac
+          path: out/update/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-windows:
+    name: Build Windows (x64)
+    needs: version
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NSIS_DIR: apps/desktop/src-tauri/target/release/bundle/nsis
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/desktop/src-tauri -> target"
+      - run: pnpm install --frozen-lockfile
+      # One installer for first installs and updates. It carries Microsoft's WebView2 bootstrapper
+      # (bundle.windows.webviewInstallMode in tauri.conf.json).
+      - name: Build the installer
+        shell: bash
+        run: pnpm --filter desktop tauri build --bundles nsis
+      - name: Set the installer aside
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          exes=("$NSIS_DIR"/*.exe)
+          if [ "${#exes[@]}" -ne 1 ]; then
+            echo "::error::Expected one installer in $NSIS_DIR."
+            exit 1
+          fi
+          mkdir -p out/update
+          cp "${exes[0]}" "out/update/personal_${VERSION}_x64-setup.exe"
+      - name: Sign the update
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          f="$GITHUB_WORKSPACE/out/update/personal_${VERSION}_x64-setup.exe"
+          pnpm --filter desktop exec tauri signer sign --app-version "$VERSION" "$f" > /dev/null
+          test -s "$f.sig"
+          ls -l out/update
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-update-windows
+          path: out/update/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-linux:
+    name: Build Linux (AppImage and .deb)
+    needs: version
+    runs-on: ubuntu-22.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BUNDLE: apps/desktop/src-tauri/target/release/bundle
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the Tauri system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/desktop/src-tauri -> target"
+          key: linux
+      - run: pnpm install --frozen-lockfile
+      - name: Build the AppImage and the .deb
+        run: pnpm --filter desktop tauri build --bundles appimage,deb
+      - name: Set them aside
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          images=("$BUNDLE"/appimage/*.AppImage)
+          debs=("$BUNDLE"/deb/*.deb)
+          if [ "${#images[@]}" -ne 1 ] || [ "${#debs[@]}" -ne 1 ]; then
+            echo "::error::Expected one AppImage and one .deb in $BUNDLE."
+            exit 1
+          fi
+          mkdir -p out/update
+          cp "${images[0]}" "out/update/personal_${VERSION}_amd64.AppImage"
+          cp "${debs[0]}" "out/update/personal_${VERSION}_amd64.deb"
+      # Both are update files: an AppImage install updates from the AppImage, a .deb install from
+      # the .deb.
+      - name: Sign the updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for f in "$GITHUB_WORKSPACE/out/update/personal_${VERSION}_amd64.AppImage" "$GITHUB_WORKSPACE/out/update/personal_${VERSION}_amd64.deb"; do
+            pnpm --filter desktop exec tauri signer sign --app-version "$VERSION" "$f" > /dev/null
+            test -s "$f.sig"
+          done
+          ls -l out/update
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-update-linux
+          path: out/update/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to the releases repo
+    needs: [version, test, build-mac, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-update-*
+          path: artifacts
+          merge-multiple: true
+      - name: Stage the files, latest.json, CHANGELOG.md and README.md
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/staging"
+          cp artifacts/* "$RUNNER_TEMP/staging/"
+          node apps/desktop/scripts/release/stage.mjs "$RUNNER_TEMP/staging" "$VERSION" "docs/desktop-releases/$VERSION.md" apps/desktop/CHANGELOG.md
+      - name: Safety gate (allowed file types, each under 95 MB, versioned names, signatures bound to this version and key)
+        run: node apps/desktop/scripts/release/check-staging.mjs "$RUNNER_TEMP/staging" "$VERSION" apps/desktop/src-tauri/tauri.conf.json
+      - name: Push to the public releases repo (one commit, replaces everything)
+        env:
+          RELEASES_DEPLOY_KEY: ${{ secrets.RELEASES_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/releases_deploy_key"
+          hosts="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$RELEASES_DEPLOY_KEY" > "$key"
+          # GitHub's published host key (https://api.github.com/meta), so the push cannot be redirected.
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$hosts"
+
+          cd "$RUNNER_TEMP/staging"
+          git init -q -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Personal desktop $VERSION"
+          git ls-files
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$hosts -o StrictHostKeyChecking=yes" \
+            git push --force git@github.com:muhammadui/personal-desktop-releases.git main
