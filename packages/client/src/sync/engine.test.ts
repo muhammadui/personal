@@ -141,4 +141,37 @@ describe("SyncEngine", () => {
     expect(a.engine.getStatus().needsSignIn).toBe(true)
     expect(await a.store.pendingCount()).toBe(1)
   })
+
+  it("resumes sync after signing in again as the same user, without a new engine", async () => {
+    const server = new FakeSyncServer()
+    const a = device(server)
+    a.engine.start()
+    const id = await a.store.create("tasks", task("written while signed out"))
+    server.unauthorized = true
+    await a.engine.syncNow()
+    expect(a.engine.getStatus().needsSignIn).toBe(true)
+    // Later writes queue up too; nothing is lost while sync is paused.
+    await a.store.update("tasks", id, { title: "edited while signed out" })
+    await a.engine.syncNow()
+    expect(await a.store.pendingCount()).toBe(2)
+
+    // The user signs in again (same account): the server accepts the session cookie again.
+    server.unauthorized = false
+    await a.engine.resumeAfterSignIn()
+    expect(a.engine.getStatus().needsSignIn).toBe(false)
+    expect(a.engine.getStatus().lastError).toBeNull()
+    expect(await a.store.pendingCount()).toBe(0)
+    expect(server.records.get(`tasks:${id}`)?.state.data.title).toBe("edited while signed out")
+  })
+
+  it("resumeAfterSignIn keeps asking for sign-in if the server still says 401, and keeps the outbox", async () => {
+    const server = new FakeSyncServer()
+    const a = device(server)
+    await a.store.create("tasks", task("x"))
+    server.unauthorized = true
+    await a.engine.syncNow()
+    await a.engine.resumeAfterSignIn()
+    expect(a.engine.getStatus().needsSignIn).toBe(true)
+    expect(await a.store.pendingCount()).toBe(1)
+  })
 })

@@ -40,6 +40,28 @@ describe("NoteBlocks", () => {
     expect(container.querySelector("hr")).toBeTruthy()
   })
 
+  it("renders tables with header cells, in a sideways-scrolling wrapper", () => {
+    const cell = (type: string, text: string): PmNode => ({ type, content: [{ type: "paragraph", content: text ? [t(text)] : [] }] })
+    const nodes: PmNode[] = [
+      {
+        type: "table",
+        content: [
+          { type: "tableRow", content: [cell("tableHeader", "Item"), cell("tableHeader", "Cost")] },
+          { type: "tableRow", content: [cell("tableCell", "Rent"), cell("tableCell", "")] },
+        ],
+      },
+    ]
+    const { container } = render(
+      <div className="note-doc">
+        <NoteBlocks nodes={nodes} />
+      </div>,
+    )
+    expect(container.querySelector(".note-table > table")).toBeTruthy()
+    expect([...container.querySelectorAll("th")].map((c) => c.textContent)).toEqual(["Item", "Cost"])
+    expect([...container.querySelectorAll("td")].map((c) => c.textContent)).toEqual(["Rent", ""])
+    expect(container.querySelectorAll("tr")).toHaveLength(2)
+  })
+
   it("keeps only safe links", () => {
     const nodes: PmNode[] = [
       {

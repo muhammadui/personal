@@ -25,6 +25,7 @@ Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds an
 ## R0 — Finish what we have
 - [x] **R0-1 Folders and tags on screen** [17, 62]: create, rename and nest folders, tag notes and tasks, filter by folder or tag. Done when: they sync and survive offline edits on two devices.
 - [ ] **R0-2 Tables and images in typed notes** [31]. Images need file storage (R3-1). Done when: tables merge between two offline devices.
+  - Tables done, images pending: done 28 Nov 2026. The Insert table button adds a 3×3 table with a header row; while the cursor is in a table, a Table bar adds and removes rows and columns, turns the header row on or off and deletes the table. Tab and Shift+Tab move between cells (Tab in the last cell adds a row). Tables merge between two offline devices (`apps/app/src/ui/notes/note-tables.test.ts`, `apps/app/e2e/note-tables.spec.ts`) and show in Markdown/text export, Export to PDF and presentation mode; the Cornell notes template is now a two-column table. Leave the box open until images land with file storage (R3-1).
 - [ ] **R0-3 Export to PDF** [71, 72]: typed notes now, and handwriting once R1 lands.
   - Typed notes: done 28 Nov 2026. Note actions → PDF opens the system print dialog with a print-only copy of the note (Save as PDF). Leave the box open until handwriting can be exported (R1).
 - [ ] **R0-4 Daily backup** [57]: a nightly export the owner can restore. Done when: a restore drill on a test database works.

@@ -155,6 +155,19 @@ export class SyncEngine {
     this.socket = null
   }
 
+  /**
+   * The user signed in again as the same account after a 401: clear the paused state,
+   * reconnect pokes and sync now. The outbox is never touched; if the server still answers
+   * 401 the engine simply pauses again.
+   */
+  resumeAfterSignIn(): Promise<void> {
+    this.attempt = 0
+    this.set({ needsSignIn: false, lastError: null })
+    if (this.stopped) this.start()
+    else this.openSocket()
+    return this.running ?? this.syncNow()
+  }
+
   private scheduleSoon() {
     void this.refreshPending()
     if (this.debounceTimer) this.timers.clearTimeout(this.debounceTimer)

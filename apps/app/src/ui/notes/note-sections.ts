@@ -16,9 +16,9 @@ function isTitleBlock(node: PmNode | undefined): node is PmNode {
   return !!node && (node.type === "paragraph" || node.type === "heading") && blockText(node).trim() !== ""
 }
 
-/** True when a block shows nothing: an empty paragraph, or a list whose items are all empty. */
+/** True when a block shows nothing: an empty paragraph, or a list whose items are all empty. A table always shows its grid. */
 export function isEmptyBlock(node: PmNode): boolean {
-  if (node.type === "horizontalRule") return false
+  if (node.type === "horizontalRule" || node.type === "table") return false
   return blockText(node).trim() === ""
 }
 

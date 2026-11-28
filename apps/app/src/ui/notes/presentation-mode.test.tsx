@@ -76,4 +76,11 @@ describe("PresentationMode", () => {
     expect(slide().getAttribute("aria-label")).toBe("Slide 1 of 1")
     expect(screen.queryByRole("button", { name: "Next slide", hidden: true })).toBeNull()
   })
+
+  it("shows a table on its slide", () => {
+    const cell = (text: string): PmNode => ({ type: "tableCell", content: [{ type: "paragraph", content: [t(text)] }] })
+    const withTable: PmNode = { type: "doc", content: [{ type: "paragraph", content: [t("Budget")] }, { type: "table", content: [{ type: "tableRow", content: [cell("Rent"), cell("40")] }] }] }
+    render(<PresentationMode open onClose={() => undefined} doc={withTable} />)
+    expect([...slide().querySelectorAll("td")].map((c) => c.textContent)).toEqual(["Rent", "40"])
+  })
 })
