@@ -13,7 +13,9 @@ import { LockedNote } from "../ui/notes/locked-note"
 import type { NoteApi } from "../ui/notes/note-body"
 import { NoteActionsSheet } from "../ui/notes/note-actions-sheet"
 import { NoteEditor } from "../ui/notes/note-editor"
+import type { PmNode } from "../ui/notes/note-markdown"
 import { useNotePrint } from "../ui/notes/note-print"
+import { PresentationMode } from "../ui/notes/presentation-mode"
 import { VersionHistory } from "../ui/notes/version-history"
 import { DueSheet } from "../ui/reminders/due-sheet"
 import { emitUi } from "../ui/shell/events"
@@ -38,6 +40,9 @@ export function NotePage() {
   const [locking, setLocking] = useState(false)
   const [unlockConfirm, setUnlockConfirm] = useState(false)
   const [history, setHistory] = useState(false)
+  const [presenting, setPresenting] = useState(false)
+  /** The note as it was when presenting started; kept while the presentation fades out. */
+  const [presentDoc, setPresentDoc] = useState<PmNode | null>(null)
   const [api, setApi] = useState<NoteApi | null>(null)
   /** The note key while a locked note is open. Forgotten when the app is hidden. */
   const [key, setKey] = useState<CryptoKey | undefined>(() => unlockedKey(noteId))
@@ -221,7 +226,13 @@ export function NotePage() {
           setMenu(false)
           void printer.print({ title: note.title, edited: editedOnLabel(note.updated_at, timeZone), doc })
         }}
+        onPresent={(doc) => {
+          setMenu(false)
+          setPresentDoc(doc)
+          setPresenting(true)
+        }}
       />
+      <PresentationMode open={presenting} onClose={() => setPresenting(false)} doc={presentDoc} />
       {printer.element}
       <LockSheet open={locking} onClose={() => setLocking(false)} onLock={lock} />
       <VersionHistory open={history} onClose={() => setHistory(false)} store={store} noteId={note.id} title={note.title} doc={api?.doc ?? null} timeZone={timeZone} />
