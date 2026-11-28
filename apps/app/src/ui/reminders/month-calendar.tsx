@@ -1,8 +1,8 @@
 import { IconButton } from "@personal/ui"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useState } from "react"
-import { monthLabel } from "../format"
-import { compareYmd, daysInMonth, sameYmd, weekdayOf, type Ymd } from "./local-date"
+import { monthLabel } from "@personal/client"
+import { compareYmd, daysInMonth, sameYmd, weekdayOf, type Ymd } from "@personal/client"
 
 const DOW = ["M", "T", "W", "T", "F", "S", "S"]
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]

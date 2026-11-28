@@ -1,5 +1,5 @@
 import { utcToZoned } from "@personal/core"
-import { longDateLabel } from "../format"
+import { longDateLabel } from "@personal/client"
 import type { PmNode } from "./note-markdown"
 
 /**

@@ -1,8 +1,8 @@
-import { allTags, tagUseCounts, tagsByNote, tagsByTask, type Stored } from "@personal/client"
+import { tagsByNote, tagsByTask, tagsWithCounts, type Stored, type TagWithCount } from "@personal/client"
 import { useStore } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
 
-export type TagWithCount = Stored<"tags"> & { notes: number; tasks: number }
+export type { TagWithCount }
 
 type Tags = { tags: TagWithCount[]; loaded: boolean }
 
@@ -10,10 +10,7 @@ type Tags = { tags: TagWithCount[]; loaded: boolean }
 export function useTags(): Tags {
   const store = useStore()
   return useLiveQuery<Tags>(
-    async () => {
-      const [tags, counts] = await Promise.all([allTags(store.db), tagUseCounts(store.db)])
-      return { tags: tags.map((t) => ({ ...t, notes: counts.get(t.id)?.notes ?? 0, tasks: counts.get(t.id)?.tasks ?? 0 })), loaded: true }
-    },
+    async () => ({ tags: await tagsWithCounts(store.db), loaded: true }),
     [store],
     { tags: [], loaded: false },
   )

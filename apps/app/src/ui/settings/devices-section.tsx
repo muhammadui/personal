@@ -2,7 +2,7 @@ import { Badge, Button, List, SectionLabel } from "@personal/ui"
 import { Laptop, Smartphone } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { authClient } from "../../lib/auth-client"
-import { relativeTime, summariseUserAgent } from "../format"
+import { relativeTime, summariseUserAgent } from "@personal/client"
 
 type DeviceSession = { token: string; userAgent?: string | null; updatedAt: Date | string; createdAt: Date | string }
 

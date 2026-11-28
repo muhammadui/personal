@@ -2,22 +2,22 @@ import type { Task } from "@personal/core"
 import { Badge, Button, Checkbox, IconButton, List, RowButton, Sheet, Switch } from "@personal/ui"
 import { Bell, CalendarDays, ChevronLeft, Flag, Hash, ListIcon, Repeat, SignalHigh, Trash2, X } from "lucide-react"
 import { useState } from "react"
-import { activeReminderFor, cancelReminder, completeTask, reopenTask, setReminder, tagsForTask, type Stored } from "@personal/client"
+import { activeReminderFor, completeTask, deleteTask, reopenTask, saveTaskDue, setTaskRepeat, tagsForTask, type Stored } from "@personal/client"
 import { useStore } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
-import { dateLabel, dueLabel, fromInputValues, toInputValues } from "../format"
+import { dateLabel, dueLabel, toInputValues } from "@personal/client"
 import { useLists } from "../hooks/use-lists"
 import { useNow } from "../hooks/use-now"
 import { useTimeZone } from "../hooks/use-time-zone"
 import { ListDot } from "../lists/list-dot"
 import { DueSheet, type DueValue } from "../reminders/due-sheet"
-import { reminderChoiceFor, reminderFireAt } from "../reminders/reminder-offset"
+import { reminderChoiceFor } from "@personal/client"
 import { emitUi } from "../shell/events"
 import { useToast } from "../shell/toast-provider"
 import { TagPickerSheet } from "../tags/tag-picker-sheet"
 import { EditableText } from "./editable-text"
 import { OptionSheet } from "./option-sheet"
-import { repeatShort } from "./repeat-options"
+import { repeatShort } from "@personal/client"
 import { RepeatSheet } from "./repeat-sheet"
 import { SubtaskList } from "./subtask-list"
 import { haptic } from "../haptics"
@@ -54,30 +54,18 @@ export function TaskSheet({ taskId, onClose, onOpenTask }: Props) {
 
   const saveDue = async (v: DueValue) => {
     if (!current) return
-    await store.update("tasks", current.id, { due_at: v.dueAt, due_has_time: v.hasTime })
-    const fireAt = reminderFireAt(v.dueAt, v.reminder)
-    if (fireAt) {
-      await setReminder(store, { type: "task", id: current.id, title: current.title }, fireAt, timeZone)
-      emitUi({ type: "notify-prompt", title: current.title, fireAt })
-    } else if (reminder) {
-      await cancelReminder(store, reminder.id)
-    }
+    const fireAt = await saveTaskDue(store, current, v, timeZone)
+    if (fireAt) emitUi({ type: "notify-prompt", title: current.title, fireAt })
   }
 
   const changeRepeat = (rule: string | null) => {
     if (!current) return
-    if (rule && !current.due_at) {
-      const today = fromInputValues(toInputValues(now.toISOString(), timeZone).date, "", timeZone)
-      update({ recurrence_rule: rule, due_at: today, due_has_time: false })
-      return
-    }
-    update({ recurrence_rule: rule })
+    void setTaskRepeat(store, current, rule, now, timeZone).catch((e: unknown) => console.error("Could not save task", e))
   }
 
   const remove = async () => {
     if (!current) return
-    if (reminder) await cancelReminder(store, reminder.id)
-    await store.remove("tasks", current.id)
+    await deleteTask(store, current)
     onClose()
     showToast({ message: "Moved to Trash", actionLabel: "Undo", onAction: () => void store.restore("tasks", current.id) })
   }

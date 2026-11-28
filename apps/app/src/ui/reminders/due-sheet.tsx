@@ -1,21 +1,24 @@
 import { Banner, Button, Chip, Sheet, TextInput } from "@personal/ui"
 import { Info } from "lucide-react"
 import { useEffect, useState } from "react"
+import {
+  clockLabel,
+  duePresets,
+  dueSummary,
+  fromUtcIso,
+  parseClock,
+  TIME_CHOICES as TIMES,
+  todayYmd,
+  toUtcIso,
+  type ClockTime as Time,
+  type DueValue,
+  type ReminderChoice,
+  type Ymd,
+} from "@personal/client"
 import { useSettings } from "../hooks/use-settings"
-import { clockLabel, dateLabel } from "../format"
-import { addDaysYmd, fromUtcIso, todayYmd, toUtcIso, weekdayOf, type Ymd } from "./local-date"
 import { MonthCalendar } from "./month-calendar"
 
-export type ReminderChoice = "none" | "at" | "15" | "60"
-export type DueValue = { dueAt: string | null; hasTime: boolean; reminder: ReminderChoice }
-
-type Time = { hour: number; minute: number }
-const TIMES: Time[] = [
-  { hour: 9, minute: 0 },
-  { hour: 12, minute: 0 },
-  { hour: 16, minute: 0 },
-  { hour: 18, minute: 0 },
-]
+export type { DueValue, ReminderChoice }
 
 type Props = {
   open: boolean
@@ -31,17 +34,10 @@ type Props = {
 const pad = (n: number) => String(n).padStart(2, "0")
 
 /** PhoneDatePicker: presets, month grid, time chips, reminder chips, plain summary, Save. */
-function parseTime(hhmm: string | undefined): Time {
-  const m = hhmm ? /^(\d{2}):(\d{2})$/.exec(hhmm) : null
-  const hour = m ? Number(m[1]) : 9
-  const minute = m ? Number(m[2]) : 0
-  return hour < 24 && minute < 60 ? { hour, minute } : { hour: 9, minute: 0 }
-}
-
 export function DueSheet({ open, onClose, timeZone, mode, title, initial, onSave }: Props) {
   const { settings } = useSettings()
   /** Settings → Default reminder time: used whenever a picked date needs a time. */
-  const dflt = parseTime(settings?.default_reminder_time)
+  const dflt = parseClock(settings?.default_reminder_time)
   const now = new Date()
   const today = todayYmd(now, timeZone)
   const start = initial.dueAt ? fromUtcIso(initial.dueAt, timeZone) : null
@@ -66,30 +62,13 @@ export function DueSheet({ open, onClose, timeZone, mode, title, initial, onSave
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dfltKey, open, touched, mode])
 
-  const nowZ = fromUtcIso(now.toISOString(), timeZone).time
-  const presets: { id: string; label: string; date: Ymd; time: Time }[] = []
-  if (nowZ.hour < 18) presets.push({ id: "later", label: "Later today", date: today, time: { hour: 18, minute: 0 } })
-  presets.push({ id: "tomorrow", label: "Tomorrow", date: addDaysYmd(today, 1), time: dflt })
-  const toSat = (6 - weekdayOf(today) + 7) % 7 || 7
-  presets.push({ id: "weekend", label: "This weekend", date: addDaysYmd(today, toSat), time: dflt })
-  const toMon = (8 - weekdayOf(today)) % 7 || 7
-  presets.push({ id: "next", label: "Next week", date: addDaysYmd(today, toMon), time: dflt })
+  const presets = duePresets(now, timeZone, dflt)
 
   const dueAt = date ? toUtcIso(date, time, timeZone) : null
   const effectiveReminder: ReminderChoice = mode === "task" && (!dueAt || !time) ? "none" : reminder
   const isPresetTime = (t: Time) => !custom && time !== null && time.hour === t.hour && time.minute === t.minute
 
-  const whenText = dueAt ? `${dateLabel(dueAt, now, timeZone)}${time ? `, ${clockLabel(time.hour, time.minute)}` : ""}` : ""
-  const summary =
-    mode === "reminder"
-      ? dueAt
-        ? `Reminds you ${whenText}, on every device.`
-        : "Pick a day and a time."
-      : !dueAt
-        ? "No due date."
-        : `Due ${whenText}.${
-            effectiveReminder === "none" ? "" : effectiveReminder === "at" ? " Reminder at that time, on every device." : ` Reminder ${effectiveReminder === "15" ? "15 min" : "1 hour"} before, on every device.`
-          }`
+  const summary = dueSummary({ mode, dueAt, time, reminder: effectiveReminder, now, timeZone })
 
   const save = () => {
     onSave({ dueAt, hasTime: mode === "reminder" ? true : time !== null, reminder: mode === "reminder" ? "at" : effectiveReminder })

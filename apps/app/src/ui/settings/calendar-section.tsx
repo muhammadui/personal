@@ -2,7 +2,7 @@ import { Banner, Button, Card, Field, List, SectionLabel, TextInput } from "@per
 import { CalendarDays, Copy, RefreshCw, TriangleAlert } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { createCalendarLink, getCalendarLink, turnOffCalendarLink, type CalendarLinkStatus } from "../../lib/calendar-link"
-import { dateLabel } from "../format"
+import { dateLabel } from "@personal/client"
 import { useToast } from "../shell/toast-provider"
 
 type Confirm = "replace" | "off" | null

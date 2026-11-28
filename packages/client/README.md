@@ -9,6 +9,12 @@ It has no React and no browser-only code. Anything that differs between a browse
 - `@personal/client/browser` — the browser adapters, for the web app.
 - `@personal/client/testing` — `FakeSyncServer`, an in-memory `/api/sync/*` for tests.
 
+## Screen helpers
+Both apps build their screens from the same selectors and actions, so a phone and a browser show and do the same thing:
+- `src/data/screen-queries.ts` — what whole screens read: `todayOverview`, `listsWithCounts`, `foldersWithCounts`, `tagsWithCounts`, `reminderTargets`, `unsyncedIds`, `standaloneReminders`, `trashItems`.
+- `src/data/screen-actions.ts` — multi-step changes: `quickAddTask` (with the natural-language parser), `quickAddNote`, `saveTaskDue`, `setTaskRepeat`, `moveTaskToToday`, `deleteTask`, `restoreTrashItem`.
+- `src/view/` — pure label and picker logic: dates and times (`format.ts`, `local-date.ts`), repeat options, the due picker's presets and summary, reminder offsets, the standalone reminder draft and its rules, search highlighting.
+
 ## Adapters
 
 ### Database

@@ -1,5 +1,5 @@
 import { Bell } from "lucide-react"
-import { timeLabel } from "../format"
+import { timeLabel } from "@personal/client"
 
 /** Navy reminder card used in the snooze sheet and the reminder page. */
 export function ReminderCard({ title, fireAt, timeZone, missed = false }: { title: string; fireAt: string; timeZone: string; missed?: boolean }) {

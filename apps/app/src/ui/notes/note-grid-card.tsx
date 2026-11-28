@@ -2,7 +2,7 @@ import { NoteCard, type NoteColour } from "@personal/ui"
 import { Link } from "@tanstack/react-router"
 import { Lock, Pin, Star } from "lucide-react"
 import type { Stored } from "@personal/client"
-import { editedLabel, firstLine, snippet } from "../format"
+import { editedLabel, firstLine, snippet } from "@personal/client"
 import { tagText } from "../tags/tag-chips"
 
 const COLOURS = new Set<NoteColour>(["lilac", "sand", "mint", "blue", "navy"])

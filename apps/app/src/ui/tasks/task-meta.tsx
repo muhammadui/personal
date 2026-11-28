@@ -1,9 +1,9 @@
 import { Badge } from "@personal/ui"
 import { Bell, Clock, CloudOff, Flag, Repeat } from "lucide-react"
 import type { Stored } from "@personal/client"
-import { dayDiff, dueLabel, isOverdue, timeLabel } from "../format"
+import { dayDiff, dueLabel, isOverdue, timeLabel } from "@personal/client"
 import { ListDot } from "../lists/list-dot"
-import { repeatShort } from "./repeat-options"
+import { repeatShort } from "@personal/client"
 
 export type TaskMetaContext = {
   now: Date

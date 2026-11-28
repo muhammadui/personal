@@ -1,7 +1,7 @@
 import { Button, Card } from "@personal/ui"
 import { CloudCheck, CloudOff, RefreshCw } from "lucide-react"
 import { useSession, useSyncStatus } from "../../data/session"
-import { timeLabel } from "../format"
+import { timeLabel } from "@personal/client"
 
 /** "Everything is synced" panel with Sync now (Settings.dc.html). */
 export function SyncPanel({ timeZone }: { timeZone: string }) {

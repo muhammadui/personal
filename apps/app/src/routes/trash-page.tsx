@@ -1,10 +1,10 @@
 import { Banner, Button, EmptyState, List } from "@personal/ui"
 import { FileText, Folder, Info, ListTodo, RotateCcw, SquareCheck, Trash2 } from "lucide-react"
-import { restoreFolder, restoreList, trash } from "@personal/client"
+import { restoreTrashItem, trashItems, type TrashItem as Item } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { BackLink } from "../ui/back-link"
-import { firstLine, relativeTime } from "../ui/format"
+import { relativeTime } from "@personal/client"
 import { useNow } from "../ui/hooks/use-now"
 import { useTimeZone } from "../ui/hooks/use-time-zone"
 import { PageHeader } from "../ui/page-header"
@@ -12,29 +12,18 @@ import { useToast } from "../ui/shell/toast-provider"
 
 const lowerRelative = (rel: string) => (rel === "Just now" || rel === "Yesterday" ? rel.toLowerCase() : rel)
 
-type Item = { id: string; kind: "task" | "note" | "list" | "folder"; title: string; deletedAt: string }
-
 /** PhoneTrash. Items are purged by the server after 30 days; there is no manual "empty". */
 export function TrashPage() {
   const store = useStore()
   const timeZone = useTimeZone()
   const now = useNow()
   const { showToast } = useToast()
-  const data = useLiveQuery(() => trash(store.db), [store], null)
+  const data = useLiveQuery(() => trashItems(store.db), [store], null)
 
-  const items: Item[] = data
-    ? [
-        ...data.notes.map((n) => ({ id: n.id, kind: "note" as const, title: n.title || firstLine(n.plain_text ?? "") || "Untitled", deletedAt: n.deleted_at! })),
-        ...data.tasks.filter((t) => !t.parent_id).map((t) => ({ id: t.id, kind: "task" as const, title: t.title || "Untitled", deletedAt: t.deleted_at! })),
-        ...data.lists.map((l) => ({ id: l.id, kind: "list" as const, title: l.name, deletedAt: l.deleted_at! })),
-        ...data.folders.map((f) => ({ id: f.id, kind: "folder" as const, title: f.name, deletedAt: f.deleted_at! })),
-      ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
-    : []
+  const items: Item[] = data ?? []
 
   const restore = async (item: Item) => {
-    if (item.kind === "list") await restoreList(store, item.id)
-    else if (item.kind === "folder") await restoreFolder(store, item.id)
-    else await store.restore(item.kind === "task" ? "tasks" : "notes", item.id)
+    await restoreTrashItem(store, item)
     showToast({ message: `Restored “${item.title}”` })
   }
 
