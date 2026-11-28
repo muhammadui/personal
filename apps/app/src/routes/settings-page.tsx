@@ -6,6 +6,7 @@ import { useSession } from "../data/session"
 import { useNow } from "../ui/hooks/use-now"
 import { useSettings } from "../ui/hooks/use-settings"
 import { PageHeader } from "../ui/page-header"
+import { CalendarSection } from "../ui/settings/calendar-section"
 import { DataSection } from "../ui/settings/data-section"
 import { DevicesSection } from "../ui/settings/devices-section"
 import { NotificationsSection } from "../ui/settings/notifications-section"
@@ -84,20 +85,24 @@ export function SettingsPage() {
           <NotificationsSection />
         </div>
 
-        <section className="enter enter-5 flex flex-col gap-2">
+        <div className="enter enter-5">
+          <CalendarSection now={now} timeZone={timeZone} />
+        </div>
+
+        <section className="enter enter-6 flex flex-col gap-2">
           <Link to="/lists" className={buttonClass("secondary", "lg", true)} style={{ justifyContent: "space-between" }}>
             Lists
             <ChevronRight size={18} strokeWidth={2} aria-hidden />
           </Link>
         </section>
 
-        <section className="enter enter-6 flex flex-col gap-3">
+        <section className="enter enter-7 flex flex-col gap-3">
           <SectionLabel>Sync and devices</SectionLabel>
           <SyncPanel timeZone={timeZone} />
           <DevicesSection now={now} timeZone={timeZone} />
         </section>
 
-        <div className="enter enter-7">
+        <div className="enter enter-8">
           <DataSection />
         </div>
 

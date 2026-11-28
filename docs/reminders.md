@@ -79,6 +79,23 @@ Android (FCM):
 
 To check: sign in on the phone, allow notifications, set a reminder two minutes ahead, close the app and lock the phone. Then follow `docs/push-field-test.md`.
 
+## Calendar link
+A private, one-way iCalendar feed the owner adds once to Google Calendar, Apple Calendar or Outlook (Settings → Calendar). The owner approved that reminder and task titles go to the calendar provider through this link.
+
+- `POST /api/calendar/link` (signed in): makes a new link and returns `{ url, createdAt }`. The URL is shown once; making a new one replaces the old one, which then stops working.
+- `GET /api/calendar/link` (signed in): `{ exists, createdAt }`. `DELETE /api/calendar/link` (signed in): turns the link off.
+- `GET /api/calendar/<token>.ics`: no cookie; the token is the credential (see `security.md`). Unknown or turned-off tokens get 404. `Content-Type: text/calendar; charset=utf-8`, `Cache-Control: private, max-age=300`.
+- Contents (`apps/api/src/calendar/feed.ts`): reminders with status `scheduled` and not deleted, and open, not deleted tasks with a due date. Titles only; never reminder details or task notes.
+  - One-off reminder: an event at `fire_at` (UTC), 15 minutes long, with each early alert (`alerts_before`) as a VALARM.
+  - Repeating reminder: one event with `RRULE` and `DTSTART;TZID=<reminder timezone>` plus a VTIMEZONE (built from Intl: one STANDARD block for fixed zones such as Africa/Lagos, yearly rules for zones with daylight saving). Weeks start on Monday (`WKST=MO`). If the first time is not on one of the chosen weekdays, it is a separate one-off event (`<id>-first`).
+  - Rules RRULE cannot say the way the app runs them are listed one by one for the past 7 and next 60 days: monthly on the 29th–31st and yearly on 29 February (the app moves these to an earlier day in short months), and zones whose clock changes follow no yearly rule.
+  - Task with a time: a 15-minute event at `due_at`. Date-only task: an all-day event on its date in the user's time zone (from settings).
+  - A one-off task reminder at the task's own due time is shown once, as the task, with the reminder's early alerts.
+  - Locked notes: nothing from them is written. A reminder on a locked note, or on a task inside one, is called "Reminder"; such a task is called "Task". The feed query reads notes for their id only.
+  - UIDs are `<record id>@personal` (expanded occurrences add `-<UTC time>`), so calendar apps update events in place.
+- Cost: one transaction (find the user by token hash, then one `records` query under the user's row-level security), then string building. Time zones and repeat steps use arithmetic, not Intl per record. A test builds a 500-record feed and checks it uses under 5 ms of CPU.
+- Google refreshes subscribed calendars every few hours, so changes can take that long to show there. Apple and Outlook usually refresh more often.
+
 ## Notification centre
 Bell in the top bar: fired reminders, sync problems ("3 changes waiting to sync"), account notices; newest first; unread count; synced across devices (`notifications` records, ID `uuidv5("notification:" + occurrenceId)` for reminders).
 

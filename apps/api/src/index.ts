@@ -31,6 +31,8 @@ export type WorkerEnv = {
   DEV_TRUSTED_ORIGINS?: string
   /** Local development only: "off" disables auth rate limiting. */
   AUTH_RATE_LIMIT?: string
+  /** Workers Rate Limiting binding for the calendar link routes (wrangler.jsonc). Missing: no limit. */
+  CALENDAR_RATE_LIMIT?: RateLimit
 }
 
 function hubFor(env: WorkerEnv): Hub {
@@ -77,6 +79,10 @@ export default {
       vapidPublicKey: env.VAPID_PUBLIC_KEY,
       cachedUserId: (headers) => userIdFromCookieCache(headers, env.BETTER_AUTH_SECRET, env.APP_URL),
       defer: (work) => ctx.waitUntil(work.catch((e: unknown) => console.error("deferred work failed:", e))),
+      appUrl: env.APP_URL,
+      rateLimit: env.CALENDAR_RATE_LIMIT
+        ? async (key) => (await env.CALENDAR_RATE_LIMIT!.limit({ key })).success
+        : undefined,
     }))
     try {
       return await app.fetch(request, env, ctx)

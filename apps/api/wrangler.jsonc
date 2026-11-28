@@ -23,6 +23,8 @@
       "localConnectionString": "postgres://personal_app:personal_app@localhost:54329/personal"
     }
   ],
+  // Calendar link routes: 30 requests a minute per key (client IP for the feed, user for new links).
+  "ratelimits": [{ "name": "CALENDAR_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true },
   "vars": {

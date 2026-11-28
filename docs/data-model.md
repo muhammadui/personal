@@ -26,6 +26,7 @@ Synced records exist as typed Dexie tables on each device and as rows of the gen
 | `doc_updates` | Yjs update log per note |
 | `mutations` | idempotency log |
 | `user_sync_state` | per-user `server_version` |
+| `calendar_feeds` | user_id (one row per user), token_hash (SHA-256 of the calendar link token), created_at. See `reminders.md` "Calendar link" |
 
 Every user table has row-level security `user_id = current_setting('app.user_id')`, set per transaction with `set_config(..., true)`. The app connects as a role that does not own the tables and cannot bypass RLS. Better Auth tables have no RLS (sign-in looks users up by email) and are only touched by Better Auth.
 

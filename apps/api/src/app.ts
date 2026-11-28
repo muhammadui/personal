@@ -2,6 +2,8 @@ import { nativePushTokenSchema, nativePushUnregisterSchema, type NativePushToken
 import { Hono, type Context } from "hono"
 import { z } from "zod"
 import type { Auth } from "./auth/auth"
+import { buildCalendar } from "./calendar/feed"
+import { CALENDAR_TOKEN_RE, calendarLinkStatus, createCalendarLink, hashCalendarToken, loadCalendarRows, revokeCalendarLink } from "./calendar/store"
 import type { Db } from "./db/client"
 import { applyPush } from "./sync/push"
 import { parsePullQuery, pull } from "./sync/pull"
@@ -41,6 +43,13 @@ export type Deps = {
   cachedUserId?: (headers: Headers) => Promise<string | null>
   /** Keep work alive after the response (ctx.waitUntil on Workers). */
   defer: (work: Promise<unknown>) => void
+  /** Public address of the app, for links shown to the user (calendar link). Default: the request origin. */
+  appUrl?: string
+  /**
+   * Rate limit for the calendar routes (Workers Rate Limiting binding in production).
+   * Resolves true when the request may go ahead. Missing: no limit.
+   */
+  rateLimit?: (key: string) => Promise<boolean>
 }
 
 type Env = { Variables: { deps: Deps; userId: string } }
@@ -74,6 +83,7 @@ export function createApp(makeDeps: (c: Context) => Deps | Promise<Deps>) {
   app.use("/push/unsubscribe", requireUser)
   app.use("/push/native/*", requireUser)
   app.use("/ws", requireUser)
+  app.use("/calendar/link", requireUser)
 
   app.post("/sync/push", async (c) => {
     const body = await c.req.json().catch(() => null)
@@ -131,6 +141,51 @@ export function createApp(makeDeps: (c: Context) => Deps | Promise<Deps>) {
   app.get("/ws", (c) => {
     if (c.req.header("Upgrade")?.toLowerCase() !== "websocket") return c.json({ error: "upgrade_required" }, 426)
     return c.get("deps").hub.websocket(c.get("userId"), c.req.raw)
+  })
+
+  // Calendar link (docs/reminders.md "Calendar link", docs/security.md). The signed-in user
+  // manages one private link; the feed URL itself carries the only credential (its token).
+  const limited = async (c: Context<Env>, key: string) => {
+    const limit = c.get("deps").rateLimit
+    if (!limit || (await limit(key).catch(() => true))) return null
+    return c.json({ error: "rate_limited", message: "Too many requests. Try again in a minute." }, 429, { "Retry-After": "60" })
+  }
+
+  app.get("/calendar/link", async (c) => {
+    return c.json(await calendarLinkStatus(c.get("deps").db.sql, c.get("userId")), 200, { "Cache-Control": "no-store" })
+  })
+
+  app.post("/calendar/link", async (c) => {
+    const tooMany = await limited(c, `calendar-link:${c.get("userId")}`)
+    if (tooMany) return tooMany
+    const { token, createdAt } = await createCalendarLink(c.get("deps").db.sql, c.get("userId"))
+    const base = (c.get("deps").appUrl ?? new URL(c.req.url).origin).replace(/\/+$/, "")
+    return c.json({ url: `${base}/api/calendar/${token}.ics`, createdAt }, 200, { "Cache-Control": "no-store" })
+  })
+
+  app.delete("/calendar/link", async (c) => {
+    await revokeCalendarLink(c.get("deps").db.sql, c.get("userId"))
+    return c.json({ ok: true })
+  })
+
+  app.get("/calendar/:file", async (c) => {
+    const notFound = () => c.json({ error: "not_found" }, 404, { "Cache-Control": "no-store" })
+    const file = c.req.param("file")
+    const token = file.endsWith(".ics") ? file.slice(0, -4) : ""
+    if (!CALENDAR_TOKEN_RE.test(token)) return notFound()
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown"
+    const tooMany = await limited(c, `calendar-feed:${ip}`)
+    if (tooMany) return tooMany
+    const rows = await loadCalendarRows(c.get("deps").db.sql, await hashCalendarToken(token))
+    if (!rows) return notFound()
+    return c.body(buildCalendar(rows, Date.now()), 200, {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": 'inline; filename="personal.ics"',
+      // Calendar apps poll; a few minutes of caching spares the database. Private: never in a shared cache.
+      "Cache-Control": "private, max-age=300",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex",
+    })
   })
 
   app.notFound((c) => c.json({ error: "not_found" }, 404))
