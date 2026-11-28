@@ -24,6 +24,17 @@ Sign-up and sign-in use email + password through self-hosted Better Auth running
 - Settings → Devices lists sessions (device name, last seen); any session can be revoked remotely.
 - The sync API, WebSocket and push endpoints all require a valid session.
 
+## Native apps (phone, and desktop if it bundles the app)
+Native apps use the same accounts, allowlist, rate limits, email codes and Argon2id prehash as the web app. Only the way the session travels differs, because a native app has no browser cookie jar.
+- Server: Better Auth's official Expo plugin (`@better-auth/expo`) in `apps/api/src/auth/auth.ts`.
+- Phone: Better Auth's Expo client (`@better-auth/expo/client`) with `scheme: "personal"` and `storage: expo-secure-store`. It saves the session cookies from `Set-Cookie` in the phone's secure storage and sends them back in the `Cookie` header, with `expo-origin: personal://` instead of a browser `Origin`.
+- The sync engine on the phone adds the same `Cookie` header (`authClient.getCookie()`) to its `/api/sync/*` and `/api/push/*` calls.
+- Because the session still arrives as cookies, the server treats a phone exactly like a browser. The CPU-saving check in `apps/api/src/app.ts` (`cachedUserId`, the signed 5-minute `session_data` cookie) works for phones too, so a phone's sync calls cost no more CPU than the web app's.
+- `trustedOrigins` is the app URL plus `personal://` only (plus local development origins). The plugin copies `expo-origin` into `origin` only when a request has no `Origin`, so a browser page cannot pose as the app. Better Auth refuses a request with cookies and no trusted origin.
+- The plugin's `/expo-authorization-proxy` route (for social sign-in) is disabled: this server has no social sign-in, and the route would redirect to any https address.
+- Better Auth's bearer plugin was not used: the token arrives in `Authorization`, so the cookie-cache check could not see it and every sync call would build Better Auth and read the session from Postgres (several ms of CPU on a cold isolate, against the free plan's 10 ms).
+- Desktop: if the Tauri app loads the live site, it uses normal cookies. If it bundles the app (N-C1), it uses the same header method as the phone; any new origin (for example `tauri://localhost`) is added to `trustedOrigins` in that task, not before.
+
 ## Offline behaviour
 - First sign-in on a device and account creation need the network.
 - After that the app opens straight into local data with no session check; writes queue in the outbox.

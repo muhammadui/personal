@@ -1,4 +1,4 @@
-import type { PulledRecord } from "@personal/core"
+import { nativePushTokenSchema, nativePushUnregisterSchema, type NativePushTokenInput, type PulledRecord } from "@personal/core"
 import { Hono, type Context } from "hono"
 import { z } from "zod"
 import type { Auth } from "./auth/auth"
@@ -21,6 +21,8 @@ export interface Hub {
   afterPush(userId: string, info: { deviceId: string; changed: PulledRecord[]; changedNoteIds: string[] }): Promise<void>
   subscribe(userId: string, input: PushSubscriptionInput): Promise<void>
   unsubscribe(userId: string, endpoint: string): Promise<void>
+  registerNativeToken(userId: string, input: NativePushTokenInput): Promise<void>
+  unregisterNativeToken(userId: string, token: string): Promise<void>
   websocket(userId: string, request: Request): Promise<Response>
   wipe(userId: string): Promise<void>
 }
@@ -70,6 +72,7 @@ export function createApp(makeDeps: (c: Context) => Deps | Promise<Deps>) {
   app.use("/sync/*", requireUser)
   app.use("/push/subscribe", requireUser)
   app.use("/push/unsubscribe", requireUser)
+  app.use("/push/native/*", requireUser)
   app.use("/ws", requireUser)
 
   app.post("/sync/push", async (c) => {
@@ -107,6 +110,21 @@ export function createApp(makeDeps: (c: Context) => Deps | Promise<Deps>) {
     const parsed = z.object({ endpoint: z.url() }).safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) return c.json({ error: "invalid", message: "endpoint required" }, 400)
     await c.get("deps").hub.unsubscribe(c.get("userId"), parsed.data.endpoint)
+    return c.json({ ok: true })
+  })
+
+  // Phone apps: APNs (iPhone) or FCM (Android) token, stored in the user's hub beside Web Push.
+  app.post("/push/native/register", async (c) => {
+    const parsed = nativePushTokenSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ error: "invalid", message: parsed.error.issues[0]?.message ?? "Invalid" }, 400)
+    await c.get("deps").hub.registerNativeToken(c.get("userId"), parsed.data)
+    return c.json({ ok: true })
+  })
+
+  app.post("/push/native/unregister", async (c) => {
+    const parsed = nativePushUnregisterSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ error: "invalid", message: "token required" }, 400)
+    await c.get("deps").hub.unregisterNativeToken(c.get("userId"), parsed.data.token)
     return c.json({ ok: true })
   })
 

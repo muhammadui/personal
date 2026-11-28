@@ -1,6 +1,6 @@
 import { ids, newId } from "@personal/core"
 import { describe, expect, it } from "vitest"
-import { collectDue, formatTime, initialNextAt, MISSED_AFTER_MS, nextAlarmAt, type HubReminder } from "./schedule"
+import { alertContent, collectDue, formatTime, initialNextAt, MISSED_AFTER_MS, nextAlarmAt, type HubReminder } from "./schedule"
 
 const now = Date.parse("2026-11-03T10:00:00.000Z")
 const base = (over: Partial<HubReminder> = {}): HubReminder => ({
@@ -113,5 +113,24 @@ describe("reminder schedule (UserHub)", () => {
       const acked = new Set([ids.reminderOccurrence(r.id, at)])
       expect(nextAlarmAt([r], acked, new Set())).toBe(Date.parse("2026-11-04T15:50:00.000Z"))
     })
+  })
+})
+
+describe("alert content (Web Push and native push)", () => {
+  it("carries the reminder id, occurrence id, alert key and the same text as Web Push", () => {
+    const r = base({ body: "Account 1234", alerts: { alerts_before: [10] } })
+    const { due } = collectDue([r], new Set(), new Set(), Date.parse("2026-11-03T14:50:30.000Z"))
+    const occurrenceId = ids.reminderOccurrence(r.id, r.fireAt)
+    expect(due.map(alertContent)).toEqual([
+      {
+        type: "reminder",
+        reminderId: r.id,
+        occurrenceId,
+        alertKey: `${occurrenceId}@-10`,
+        title: "Pay bill",
+        body: "In 10 min · 4:00 pm\nAccount 1234",
+        url: `/reminders/${occurrenceId}?reminder=${r.id}&at=${encodeURIComponent(r.fireAt)}`,
+      },
+    ])
   })
 })

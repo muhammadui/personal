@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import type { PulledRecord } from "@personal/core"
+import type { NativePushTokenInput, PulledRecord } from "@personal/core"
 import { createApp, type Hub, type PushSubscriptionInput } from "../src/app"
 import { createAuth, userIdFromCookieCache } from "../src/auth/auth"
 import { createDb, type Db } from "../src/db/client"
@@ -21,6 +21,14 @@ export class FakeHub implements Hub {
   }
   async unsubscribe(userId: string, endpoint: string) {
     this.subs = this.subs.filter((s) => !(s.userId === userId && s.input.subscription.endpoint === endpoint))
+  }
+  nativeTokens: { userId: string; input: NativePushTokenInput }[] = []
+  async registerNativeToken(userId: string, input: NativePushTokenInput) {
+    this.nativeTokens = this.nativeTokens.filter((t) => !(t.userId === userId && t.input.deviceId === input.deviceId))
+    this.nativeTokens.push({ userId, input })
+  }
+  async unregisterNativeToken(userId: string, token: string) {
+    this.nativeTokens = this.nativeTokens.filter((t) => !(t.userId === userId && t.input.token === token))
   }
   wiped: string[] = []
   async wipe(userId: string) {
@@ -73,6 +81,18 @@ export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: b
     return app.request(`${APP_URL}${path}`, { ...init, headers })
   }
 
+  /**
+   * A request as the phone app makes it (Better Auth Expo client): no browser Origin header,
+   * the app scheme in `expo-origin`, and the stored session cookies sent by hand.
+   */
+  async function nativeRequest(path: string, init: RequestInit & { cookie?: string; expoOrigin?: string | null } = {}) {
+    const headers = new Headers(init.headers)
+    if (init.cookie) headers.set("cookie", init.cookie)
+    if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json")
+    if (init.expoOrigin !== null) headers.set("expo-origin", init.expoOrigin ?? "personal://")
+    return app.request(`${APP_URL}${path}`, { ...init, headers })
+  }
+
   /** Sign up (email must be allowlisted) and return the session cookie. */
   async function signUp(email: string, password = "correct horse battery") {
     const res = await request("/api/auth/sign-up/email", {
@@ -90,7 +110,7 @@ export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: b
     return { res, cookie: cookieFrom(res) }
   }
 
-  return { app, db, auth, emails, hub, deferred, request, signUp, signIn, close: () => db.sql.end() }
+  return { app, db, auth, emails, hub, deferred, request, nativeRequest, signUp, signIn, close: () => db.sql.end() }
 }
 
 export function cookieFrom(res: Response): string {

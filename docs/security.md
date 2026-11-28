@@ -9,4 +9,5 @@
 - Account controls: export everything as ZIP (Markdown, JSON, original attachments); account deletion removes server data within 30 days.
 - Privacy: no ads; no selling or sharing of content; analytics limited to anonymous, opt-in crash and performance data.
 - Nigeria Data Protection Act 2023: privacy notice, lawful basis, access and deletion requests handled, before public sign-up opens.
+- Push: Web Push subscriptions and native push tokens (APNs, FCM) live only in the user's `UserHub` storage and are deleted with the account. Web Push payloads are end-to-end encrypted to the browser; native pushes are not, so Apple or Google can read a reminder's title and details on the way to the phone (the same as any app using APNs or FCM). The short-lived APNs provider token and FCM access token are cached in the same storage; the APNs key and the Firebase service account stay in Worker secrets.
 - Secrets: never committed. `.env.example` lists every variable; real values live in the host's secret store.

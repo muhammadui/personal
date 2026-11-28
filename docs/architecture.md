@@ -77,6 +77,7 @@ docs/           This spec
 | `POST /api/sync/push` | Batch of record mutations and Yjs doc updates (see `sync.md`) |
 | `GET /api/sync/pull?since=` | Records and doc updates changed since a cursor |
 | `POST /api/push/subscribe`, `POST /api/push/unsubscribe` | Web Push registration per device |
+| `POST /api/push/native/register`, `POST /api/push/native/unregister` | Phone app push token (APNs or FCM) per device, see `reminders.md` |
 | `GET /api/ws` | WebSocket pokes |
 | `GET /api/health` | Health check |
 

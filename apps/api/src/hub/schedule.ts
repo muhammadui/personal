@@ -1,4 +1,4 @@
-import { ids, nextOccurrence, occurrenceAlerts, type AlertSettings, type PulledRecord } from "@personal/core"
+import { alertBody, ids, nextOccurrence, occurrenceAlerts, type AlertSettings, type NativeReminderPush, type PulledRecord } from "@personal/core"
 
 /**
  * Pure reminder scheduling used by the UserHub Durable Object (docs/reminders.md).
@@ -122,6 +122,22 @@ export function nextAlarmAt(reminders: HubReminder[], acked: Set<string> = new S
     }
   }
   return min
+}
+
+/**
+ * What one due alert says, shared by Web Push and native push so every channel shows the same
+ * text ("Reminder · 4:00 pm" plus the reminder's details) and the same alert key.
+ */
+export function alertContent(d: DueOccurrence): NativeReminderPush {
+  return {
+    type: "reminder",
+    reminderId: d.reminder.id,
+    occurrenceId: d.occurrenceId,
+    alertKey: d.alertKey,
+    title: d.reminder.title.slice(0, 200),
+    body: [alertBody(d.offsetMin, formatTime(d.fireAt, d.reminder.timezone)), d.reminder.body].filter(Boolean).join("\n").slice(0, 1000),
+    url: `/reminders/${d.occurrenceId}?reminder=${d.reminder.id}&at=${encodeURIComponent(d.fireAt)}`,
+  }
 }
 
 /** "4:00 pm" in the reminder's own timezone. */

@@ -35,6 +35,50 @@ Push works exactly like the owner's Chop app (`../chop/frontend`: `public/sw.js`
 - Service worker `push` handler shows `{ title, body, url, tag }`; `notificationclick` focuses an open window and navigates, or opens one (as in Chop).
 - iPhone: Web Push works only for the PWA added to the home screen (iOS 16.4+). No action buttons on iPhone; tapping opens the app.
 
+## Native push (phone apps)
+The phone apps get the same alerts as Web Push, sent by the same `UserHub` alarm, through Apple (APNs) for iPhones and Google (FCM) for Android. The phone also schedules its own local notifications (N-B5); the push is the backup for when the phone has not synced yet.
+
+### Endpoints (signed-in, see docs/auth.md "Native apps")
+- `POST /api/push/native/register` with `{ deviceId, platform: "ios" | "android", token }`. iPhone: the APNs device token as hex. Android: the FCM registration token. Validated by `nativePushTokenSchema` in `packages/core/src/push.ts`. One token per device: a new token replaces that device's old one.
+- `POST /api/push/native/unregister` with `{ token }`. The app calls this before signing out, so the next account on the phone does not get the old account's reminders.
+- Tokens live in the user's `UserHub` storage beside the Web Push subscriptions.
+
+### What a push carries
+- Same title and body text as Web Push (`alertContent` in `apps/api/src/hub/schedule.ts`): "Reminder · 4:00 pm" and the reminder's details.
+- Fields: `type: "reminder"`, `reminderId`, `occurrenceId`, `alertKey`, `title`, `body`, `url` (type `NativeReminderPush` in `packages/core`).
+- iPhone (APNs): a normal alert with `category: "reminder"` (the app registers the Done and Snooze buttons under that name), `thread-id` = occurrence id, and `apns-collapse-id` = alert key. The custom fields sit beside `aps`.
+- Android (FCM): a data-only, high-priority message, `collapse_key` = alert key, with `categoryId: "reminder"` and `tag` = alert key in `data`. The app shows the notification itself, so it can add the Done and Snooze buttons.
+- The phone uses the alert key as the identifier of its own scheduled notification too. A push for an alert the phone already showed replaces it instead of showing it twice.
+- Time to live is 24 hours, as for Web Push.
+- Dead tokens are deleted: APNs 410, or 400 `BadDeviceToken` / `Unregistered`; FCM 404 or `UNREGISTERED`.
+
+### How it is sent
+- Written with WebCrypto only (`apps/api/src/push/apns.ts`, `fcm.ts`, `native.ts`), no Node SDKs.
+- APNs: a JWT signed with ES256 from the .p8 key, reused for 50 minutes (Apple allows 20 to 60).
+- FCM: a service-account JWT signed with RS256 is exchanged for an OAuth access token, reused until 5 minutes before it expires. Both are cached in the `UserHub`.
+- If the secrets for a platform are missing, pushes to that platform are skipped, with one log line.
+
+### Setting it up (owner)
+Native push needs an Apple Developer account (paid, for iPhones) and a free Firebase project (for Android). Set each value with `wrangler secret put <NAME>` in `apps/api` (or in the Cloudflare dashboard under the Worker's settings, Variables and Secrets). For local testing, put them in `apps/api/.dev.vars`.
+
+iPhone (APNs):
+1. Sign in at developer.apple.com, open Certificates, Identifiers & Profiles, then Keys.
+2. Create a key, tick "Apple Push Notifications service (APNs)", and download the `.p8` file. Apple lets you download it only once; keep it somewhere safe.
+3. `APNS_PRIVATE_KEY_P8`: the whole contents of the `.p8` file, including the BEGIN and END lines.
+4. `APNS_KEY_ID`: the 10-character Key ID shown next to the key.
+5. `APNS_TEAM_ID`: the 10-character Team ID, shown under Membership details.
+6. `APNS_BUNDLE_ID`: the iPhone app's bundle identifier (the same as in the Expo app config, for example `com.muhammadbniu.personal`).
+7. `APNS_ENV`: `sandbox` while testing a development build from Xcode or Expo; `production` (or leave empty) for TestFlight and App Store builds.
+
+Android (FCM):
+1. Go to console.firebase.google.com and create a project (free; Google Analytics is not needed).
+2. Add an Android app with the app's package name, and download `google-services.json` for the phone app build.
+3. Open Project settings, then Service accounts, and click "Generate new private key". A JSON file downloads.
+4. `FCM_SERVICE_ACCOUNT_JSON`: the whole contents of that JSON file.
+5. Check that "Firebase Cloud Messaging API (V1)" is enabled under Project settings, then Cloud Messaging.
+
+To check: sign in on the phone, allow notifications, set a reminder two minutes ahead, close the app and lock the phone. Then follow `docs/push-field-test.md`.
+
 ## Notification centre
 Bell in the top bar: fired reminders, sync problems ("3 changes waiting to sync"), account notices; newest first; unread count; synced across devices (`notifications` records, ID `uuidv5("notification:" + occurrenceId)` for reminders).
 
