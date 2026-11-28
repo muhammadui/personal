@@ -6,6 +6,7 @@ import {
   type PushResponse,
 } from "@personal/core"
 import type { Store } from "../data/store"
+import { coalesceDocOutbox } from "./doc-coalesce"
 import { globalTimers, staticEnvironment, type Environment, type TimerHandle, type Timers } from "../platform"
 
 export type SyncStatus = {
@@ -241,7 +242,12 @@ export class SyncEngine {
     const { db } = this.store
     for (let round = 0; round < 1000; round++) {
       const entries = await db.outbox.orderBy("seq").limit(MAX_PUSH_MUTATIONS).toArray()
-      const docs = await db.doc_outbox.orderBy("seq").limit(MAX_PUSH_DOC_UPDATES).toArray()
+      let docs = await db.doc_outbox.orderBy("seq").limit(MAX_PUSH_DOC_UPDATES).toArray()
+      if (round === 0 && docs.length > 1) {
+        // Merge pending plaintext edits per note first; a failure here never blocks the push.
+        await coalesceDocOutbox(this.store).catch((e: unknown) => console.error("Could not merge pending note edits", e))
+        docs = await db.doc_outbox.orderBy("seq").limit(MAX_PUSH_DOC_UPDATES).toArray()
+      }
       if (entries.length === 0 && docs.length === 0) return
       const body = {
         deviceId: this.store.deviceId,

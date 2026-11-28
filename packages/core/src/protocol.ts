@@ -7,6 +7,11 @@ export const MAX_PUSH_DOC_UPDATES = 50
 export const MAX_DOC_UPDATE_BYTES = 1_000_000
 export const DEFAULT_PULL_LIMIT = 1000
 export const MAX_PULL_LIMIT = 1000
+/**
+ * Doc rows in one pull page stop once their base64 payload passes about 2 MB (the page then
+ * has `hasMore`). One row is always included, so a page never comes back empty.
+ */
+export const MAX_PULL_DOC_BYTES = 2_000_000
 
 const hlc = z.string().refine(isHlc, "Invalid HLC")
 

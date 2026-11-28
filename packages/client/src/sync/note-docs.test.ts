@@ -87,9 +87,13 @@ describe("note docs", () => {
     const noteId = newId()
     const open = openNoteDoc(d.store, noteId)
     await open.ready
-    for (let i = 0; i < 5; i++) open.doc.getText("t").insert(0, String(i))
-    await flush()
-    await d.engine.syncNow()
+    // One push per edit, so the server holds 5 separate updates (pending edits pushed together
+    // are merged into one before sending).
+    for (let i = 0; i < 5; i++) {
+      open.doc.getText("t").insert(0, String(i))
+      await flush()
+      await d.engine.syncNow()
+    }
     expect(server.docs.filter((x) => x.noteId === noteId)).toHaveLength(5)
 
     expect(await compactNoteDoc(d.store, noteId, 2)).toBe(true)

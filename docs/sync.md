@@ -55,7 +55,7 @@ type DocUpdate = {
    - rejects an upsert that would create a record failing its full schema (`record_missing`) and any invalid mutation (`invalid`);
    - gives every changed row the next `server_version`;
    - records the mutation IDs;
-   - stores doc updates (deleting the rows a snapshot compacts).
+   - stores doc updates in one multi-row insert, with Postgres decoding the base64 (`decode(…, 'base64')`), then deletes the rows a snapshot compacts: rows of its note with `server_version <= compactsUpTo` that came before it, including earlier rows of the same batch. The result is the same as applying the batch row by row.
 4. The server tells the user's `UserHub`, which pokes the user's other connected devices over WebSocket and updates its reminder schedule.
 5. Each device calls `GET /api/sync/pull?since=<cursor>` and applies returned rows with the same per-field HLC rule (`mergeRemote`), then advances its cursor. Rows from its own device are applied too (harmless; they converge).
 6. Doc updates come back in the same pull feed and are applied to the local log and any open editor.
@@ -68,6 +68,7 @@ POST /api/sync/push
         "rejected": [{ "id": string, "code": string, "message": string }],
         "serverVersion": number }
 ```
+- Coalescing: before pushing, the engine merges pending plaintext `doc_outbox` rows per note with `Y.mergeUpdates` under a fresh id (inputs up to 512 KB per merged row), in one Dexie transaction that also replaces those rows in the local log `doc_updates`. Typing offline then sends one doc update per note instead of one per keystroke. Not merged: any note with an encrypted row pending (merging needs the note key, which the engine never holds, and plaintext must never move after a lock snapshot), snapshot rows (`compactsUpTo`) and the rows queued before them. If a push's response was lost, the merged row repeats updates the server already has; Yjs applies them once, so this is harmless.
 - Rejected mutations are removed from the outbox, logged, and shown as a sync notice. They never block later mutations.
 - Network failure: keep the outbox, retry with exponential backoff (1 s → 60 s cap, with jitter).
 - 401: sync pauses until the user signs in again.
@@ -80,6 +81,15 @@ GET /api/sync/pull?since=<serverVersion>&limit=1000
         "cursor": number, "hasMore": boolean }
 ```
 - Loop while `hasMore`. A device offline for weeks pulls the same way.
+- Byte cap: doc rows in one page stop once their base64 payload passes about 2 MB (`MAX_PULL_DOC_BYTES`); the first doc row is always sent, so a page is never empty. The page ends just before the first doc row left out, records included, so every page is a gap-free run of versions and `hasMore` is true. Records are never cut by bytes.
+- Postgres does the base64 (`encode(data, 'base64')` with the line breaks removed), so the Worker never converts `bytea` in JavaScript.
+
+### Unknown tables and note kinds (forward compatibility)
+A newer build may sync tables or fields an older build does not know (e.g. `note_pages`, `notes.kind`). An older build must keep syncing:
+- `Store.applyRemote` never throws for a pulled row whose table this build does not sync (or has no Dexie table for). The row goes into the device-only Dexie table `unknown_records` (key `[table+id]`; `data`, `fieldHlc`, `serverVersion`), merged per field like any row, and the cursor still advances.
+- When the store opens (`openUserStore`), rows in `unknown_records` whose table this build now knows are merged into their table with the normal per-field rule and deleted, in one transaction. Rows for tables still unknown stay.
+- Pulled rows are not schema-validated on the device (the server validated them), so unknown fields such as `kind` are stored as they are.
+- A note whose `kind` is set to anything other than `"text"` opens read-only with "Update the app to open this note."
 
 ### Triggers
 - On app start, on regaining network (`online` event), on window focus, on WebSocket poke, after every local write (debounced 500 ms).

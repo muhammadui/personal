@@ -1,4 +1,5 @@
 import { newId } from "@personal/core"
+import Dexie from "dexie"
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb"
 import { describe, expect, it } from "vitest"
 import { PersonalDb, deleteLocalData } from "./db"
@@ -32,6 +33,42 @@ describe("database adapter", () => {
     expect(second.deviceId).toBe(first.deviceId)
     expect(second.deviceId.length).toBeGreaterThan(0)
     second.db.close()
+  })
+
+  it("upgrades a version 1 database in place: data kept, unknown_records added", async () => {
+    const factory = new IDBFactory()
+    const userId = newId()
+    const v1 = new Dexie(`personal-${userId}`, { indexedDB: factory, IDBKeyRange })
+    // The schema exactly as version 1 shipped it.
+    v1.version(1).stores({
+      settings: "id",
+      folders: "id, parent_id",
+      notes: "id, folder_id, updated_at",
+      note_versions: "id, note_id",
+      lists: "id, sort_order",
+      tasks: "id, list_id, due_at, status, parent_id, series_id",
+      tags: "id, name",
+      note_tags: "id, tag_id, note_id",
+      task_tags: "id, tag_id, task_id",
+      attachments: "id, note_id",
+      reminders: "id, target_id, fire_at",
+      reminder_occurrences: "id, reminder_id",
+      notifications: "id, created_at",
+      outbox: "++seq",
+      doc_updates: "id, note_id, synced",
+      doc_outbox: "++seq, id, note_id",
+      sync_state: "key",
+    })
+    await v1.table("lists").put({ id: "l1", name: "Home", _hlc: {} })
+    await v1.table("sync_state").put({ key: "cursor", value: 42 })
+    v1.close()
+
+    const store = await openUserStore(userId, { indexedDB: factory, IDBKeyRange })
+    expect(store.db.verno).toBe(2)
+    expect((await store.db.lists.get("l1"))?.name).toBe("Home")
+    expect(await store.cursor()).toBe(42)
+    expect(await store.db.unknown_records.count()).toBe(0)
+    store.db.close()
   })
 
   it("falls back to the global IndexedDB when no adapter is given", async () => {

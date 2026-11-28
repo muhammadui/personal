@@ -45,5 +45,6 @@ Every user table has row-level security `user_id = current_setting('app.user_id'
 | `doc_updates` | local Yjs log (id, note_id, update, synced) |
 | `doc_outbox` | pending Yjs updates |
 | `sync_state` | cursor, device_id, HLC state |
+| `unknown_records` | pulled rows for tables this build does not know (table, id, data, fieldHlc, serverVersion); replayed on open once the build knows the table (Dexie v2, docs/sync.md) |
 
 Recurrence: RRULE strings (RFC 5545 subset), e.g. `FREQ=WEEKLY;BYDAY=MO`. Times are stored as the UTC instant plus the IANA zone, so 9 am weekly stays 9 am local.
