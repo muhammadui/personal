@@ -82,7 +82,10 @@ export function NativeReminders() {
     })
     // The app was opened by tapping a notification.
     const last = Notifications.getLastNotificationResponse()
-    if (last) void handleResponse(last).catch((e: unknown) => console.error("[reminders] Notification action failed", e))
+    if (last) {
+      Notifications.clearLastNotificationResponse()
+      void handleResponse(last).catch((e: unknown) => console.error("[reminders] Notification action failed", e))
+    }
 
     return () => {
       stopped = true
@@ -111,8 +114,12 @@ export function NativeReminders() {
     let cancelled = false
     let registered = false
     const tryRegister = async () => {
-      if (cancelled || registered || !(await notificationsAllowed())) return
+      if (cancelled || registered) return
       registered = true
+      if (!(await notificationsAllowed())) {
+        registered = false
+        return
+      }
       const result = await register()
       console.log(`[push] ${result}`)
       // Offline or server error: try again next time the app comes back.

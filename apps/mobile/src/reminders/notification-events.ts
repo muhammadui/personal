@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications"
 import * as TaskManager from "expo-task-manager"
 import { expoPort } from "./expo-port"
 import { setUpNotifications } from "./notification-setup"
+import { pushData, responseData } from "./payload"
 import { handleReminderAction } from "./reminder-actions"
 import { withReminderStore } from "./reminder-store"
 import { showPushedAlert } from "./reschedule"
@@ -39,7 +40,7 @@ export async function handleResponse(response: Notifications.NotificationRespons
   if (handled.has(once)) return
   handled.add(once)
   await setUpNotifications()
-  const data = request.content.data
+  const data = responseData(request.content)
   const result = await withReminderStore((store) => handleReminderAction(store, expoPort, data, response.actionIdentifier), { sync: true })
   console.log(`[reminders] ${response.actionIdentifier} on ${request.identifier}: ${result ?? "signed out"}`)
   if (result === "open" || result === "missing") {
@@ -51,19 +52,6 @@ export async function handleResponse(response: Notifications.NotificationRespons
   }
   // Android leaves the notification up after a button press; take it away.
   if (result === "done" || result === "snoozed") await expoPort.dismiss(request.identifier).catch(() => undefined)
-}
-
-/** FCM data arrives flat (all strings) or as one JSON string, depending on the path. */
-export function pushData(raw: Record<string, unknown> | undefined): Record<string, unknown> {
-  if (!raw) return {}
-  if (typeof raw.dataString === "string") {
-    try {
-      return { ...raw, ...(JSON.parse(raw.dataString) as Record<string, unknown>) }
-    } catch {
-      return raw
-    }
-  }
-  return raw
 }
 
 TaskManager.defineTask<Notifications.NotificationTaskPayload>(NOTIFICATION_TASK, async ({ data, error }) => {
