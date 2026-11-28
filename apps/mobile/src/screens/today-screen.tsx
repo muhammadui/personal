@@ -1,131 +1,126 @@
-import { addTask, getTimeZone, inboxId, startOfLocalDay, todayTasks, type Stored } from "@personal/client"
-import { useEffect, useState } from "react"
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Text, View } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { longDateLabel, timeLabel, todayOverview, type TodayOverview } from "@personal/client"
+import { useRouter } from "expo-router"
+import { CalendarCheck, CircleCheck, CloudOff, Settings } from "lucide-react-native"
+import { Text, View } from "react-native"
+import { useNow, useTimeZone } from "../data/screen-hooks"
 import { useLiveQuery } from "../data/use-live-query"
-import { useSession, useSessionContext, useSyncStatus } from "../session/session-provider"
+import { useSession, useSyncStatus } from "../session/session-provider"
+import { useAppPrompts } from "../shell/app-prompts"
 import { syncBanner, syncLabel } from "../sync/sync-label"
+import { TaskList } from "../tasks/task-list"
 import { useTheme } from "../theme/use-theme"
 import { Banner } from "../ui/banner"
 import { Button } from "../ui/button"
-import { TextField } from "../ui/text-field"
-import { TextLink } from "../ui/text-link"
+import { EmptyState } from "../ui/empty-state"
+import { FadeIn } from "../ui/fade-in"
+import { IconButton } from "../ui/icon-button"
+import { Progress } from "../ui/progress"
+import { Screen } from "../ui/screen"
+import { SectionLabel } from "../ui/section-label"
 
-type Props = { onVerify: () => void; onSignInAgain: () => void }
-
-/**
- * Placeholder Today screen (N-B2): today's and overdue tasks from the shared queries, kept live,
- * plus a box to add a task due today. Proves the phone reads and writes the same local store and
- * syncs it through the shared engine. The designed screens come in N-B3.
- */
-export function TodayScreen({ onVerify, onSignInAgain }: Props) {
+/** PhoneToday / FirstToday: overdue and today's tasks from the shared query, kept live. */
+export function TodayScreen() {
   const t = useTheme()
+  const router = useRouter()
   const { store, user } = useSession()
-  const { signOut } = useSessionContext()
   const status = useSyncStatus()
-  const [title, setTitle] = useState("")
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(timer)
-  }, [])
-
-  const day = Math.floor(now / 60_000)
-  const timeZone = useLiveQuery(() => getTimeZone(store.db), [store], "Africa/Lagos")
-  const tasks = useLiveQuery(
-    async () => {
-      const { overdue, today } = await todayTasks(store.db, new Date(), timeZone)
-      return [...overdue, ...today]
-    },
-    [store, timeZone, day],
-    [] as Stored<"tasks">[],
-  )
-
-  const add = async () => {
-    const text = title.trim()
-    if (!text) return
-    setTitle("")
-    const dueAt = startOfLocalDay(new Date(), timeZone).toISOString()
-    await addTask(store, { title: text, listId: await inboxId(store.db), dueAt, dueHasTime: false })
-  }
-
-  const confirmSignOut = () => {
-    const waiting = status.pending
-    Alert.alert(
-      "Sign out?",
-      waiting > 0
-        ? `${waiting} ${waiting === 1 ? "change hasn't" : "changes haven't"} synced yet and will be lost. Your notes and tasks are removed from this phone.`
-        : "Your notes and tasks are removed from this phone. They stay in your account.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Sign out", style: "destructive", onPress: () => void signOut() },
-      ],
-    )
-  }
-
+  const { openVerify, openSignIn } = useAppPrompts()
+  const timeZone = useTimeZone()
+  const now = useNow()
+  const dayKey = longDateLabel(now, timeZone)
+  const data = useLiveQuery<TodayOverview | null>(() => todayOverview(store.db, new Date(), timeZone), [store, timeZone, dayKey], null)
   const banner = syncBanner(status)
 
+  const total = data ? data.overdue.length + data.today.length + data.doneToday.length : 0
+  const doneCount = data?.doneToday.length ?? 0
+  const nextReminder = data?.reminders[0]
+  const nothingOpen = data ? data.overdue.length === 0 && data.today.length === 0 : false
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.color.canvas }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={{ paddingHorizontal: t.spacing.s5, paddingTop: t.spacing.s4, gap: t.spacing.s3 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text testID="sync-label" style={[t.type.meta, { color: status.online && !status.needsSignIn ? t.color.inkMuted : t.color.warnInk }]}>
-              {syncLabel(status, now)}
+    <Screen tabs testID="today-screen">
+      <FadeIn>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
+          <View style={{ gap: 2 }}>
+            <Text style={[t.type.meta, { color: t.color.inkMuted }]}>
+              {dayKey}
             </Text>
-            <TextLink label="Sign out" onPress={confirmSignOut} />
+            <Text accessibilityRole="header" style={[t.type.title1, { color: t.color.ink }]}>
+              Today
+            </Text>
           </View>
-          <Text accessibilityRole="header" style={[t.type.title1, { color: t.color.ink }]}>
-            Today
-          </Text>
-          {banner ? (
-            <Banner tone="warn" action={status.needsSignIn ? <Button label="Sign in" variant="secondary" onPress={onSignInAgain} /> : undefined}>
-              {`${banner.title}. ${banner.body}`}
-            </Banner>
-          ) : null}
-          {!user.emailVerified ? (
-            <Banner tone="info" action={<Button label="Confirm" variant="secondary" onPress={onVerify} />}>
-              Confirm your email to keep syncing.
-            </Banner>
-          ) : null}
+          <IconButton label="Settings" testID="open-settings" onPress={() => router.push("/settings")} icon={(c) => <Settings size={20} strokeWidth={2} color={c} />} />
         </View>
-        <FlatList
-          testID="today-list"
-          data={tasks}
-          keyExtractor={(task) => task.id}
-          contentContainerStyle={{ padding: t.spacing.s5, gap: t.spacing.s2 }}
-          ListEmptyComponent={<Text style={[t.type.body, { color: t.color.inkMuted }]}>Nothing due today.</Text>}
-          renderItem={({ item }) => (
-            <View
-              style={{
-                minHeight: 56,
-                justifyContent: "center",
-                paddingHorizontal: t.spacing.s4,
-                borderRadius: t.radius.lg,
-                borderWidth: 1,
-                borderColor: t.color.line,
-                backgroundColor: t.color.surface,
-              }}
-            >
-              <Text style={[t.type.body, { color: t.color.ink }]}>{item.title}</Text>
+      </FadeIn>
+      {banner ? (
+        <FadeIn index={1}>
+          <Banner tone="warn" icon={(c) => <CloudOff size={18} strokeWidth={2} color={c} />} action={status.needsSignIn ? <Button label="Sign in" variant="secondary" size="sm" onPress={openSignIn} /> : undefined}>
+            {`${banner.title}. ${banner.body}`}
+          </Banner>
+        </FadeIn>
+      ) : null}
+      {!user.emailVerified ? (
+        <Banner tone="info" action={<Button label="Confirm" variant="secondary" size="sm" onPress={openVerify} />}>
+          Confirm your email to keep syncing.
+        </Banner>
+      ) : null}
+      {!data ? null : !data.hasAnything ? (
+        <EmptyState icon={(c) => <CalendarCheck size={24} strokeWidth={2} color={c} />} title="Nothing due today">
+          Add a task or write a note. Tap + any time.
+        </EmptyState>
+      ) : (
+        <>
+          {total > 0 ? (
+            <FadeIn index={2}>
+              <View style={{ gap: 10, padding: 16, borderRadius: t.radius.lg, backgroundColor: t.color.brandBlue }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+                  <Text style={{ fontFamily: t.type.title1.fontFamily, fontSize: 15, lineHeight: 20, color: t.color.inkOnBrand }}>
+                    {doneCount} of {total} done
+                  </Text>
+                  {nextReminder ? (
+                    <Text style={{ fontFamily: t.type.bodyStrong.fontFamily, fontSize: 12, lineHeight: 16, color: t.color.brandLavender }}>Next reminder {timeLabel(nextReminder.fire_at, timeZone)}</Text>
+                  ) : null}
+                </View>
+                <Progress value={total ? doneCount / total : 0} label="Done today" />
+              </View>
+            </FadeIn>
+          ) : null}
+          {data.overdue.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              <SectionLabel warn>Overdue</SectionLabel>
+              <TaskList testID="overdue-list" tasks={data.overdue} now={now} timeZone={timeZone} showList warn />
             </View>
-          )}
-        />
-        <View style={{ flexDirection: "row", gap: t.spacing.s2, padding: t.spacing.s4, borderTopWidth: 1, borderColor: t.color.line, backgroundColor: t.color.surface }}>
-          <TextField
-            testID="add-task-input"
-            value={title}
-            onChangeText={setTitle}
-            placeholder="Add a task for today"
-            accessibilityLabel="New task"
-            returnKeyType="done"
-            onSubmitEditing={() => void add()}
-            style={{ flex: 1 }}
-          />
-          <Button testID="add-task-button" label="Add" size="lg" disabled={!title.trim()} onPress={() => void add()} />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          ) : null}
+          {data.today.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              <SectionLabel>Up next</SectionLabel>
+              <TaskList testID="today-list" tasks={data.today} now={now} timeZone={timeZone} showList />
+            </View>
+          ) : null}
+          {nothingOpen ? (
+            doneCount > 0 ? (
+              <EmptyState
+                tone="success"
+                icon={(c) => <CircleCheck size={24} strokeWidth={2} color={c} />}
+                title="You're all set"
+                action={<Button label="See upcoming" variant="secondary" size="sm" onPress={() => router.navigate("/upcoming")} />}
+              >
+                {`Everything for today is done.${data.upcomingWeek ? ` Upcoming has ${data.upcomingWeek} ${data.upcomingWeek === 1 ? "task" : "tasks"} this week.` : ""}`}
+              </EmptyState>
+            ) : (
+              <EmptyState icon={(c) => <CalendarCheck size={24} strokeWidth={2} color={c} />} title="Nothing due today">
+                Add a task or write a note. Tap + any time.
+              </EmptyState>
+            )
+          ) : null}
+          {data.doneToday.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              <SectionLabel>Done</SectionLabel>
+              <TaskList tasks={data.doneToday} now={now} timeZone={timeZone} showList />
+            </View>
+          ) : null}
+        </>
+      )}
+      <Text testID="sync-label" style={[t.type.caption, { color: t.color.inkFaint, textAlign: "center" }]}>{syncLabel(status, now.getTime())}</Text>
+    </Screen>
   )
 }
