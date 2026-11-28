@@ -1,5 +1,5 @@
 import { Button, Sheet } from "@personal/ui"
-import { Copy, FileCode, FileText, History, Lock, LockOpen, Star, Trash2 } from "lucide-react"
+import { Copy, FileCode, FileDown, FileText, History, Lock, LockOpen, Presentation, Star, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
 import type { Stored } from "@personal/client"
 import { editedLabel } from "../format"
@@ -19,6 +19,10 @@ type Props = {
   onRemoveLock: () => void
   onDelete: () => void
   onToggleFavourite: () => void
+  /** Export as PDF through the print dialog, with the note as the editor shows it now. */
+  onPdf: (doc: PmNode) => void
+  /** Presentation mode, with the note as the editor shows it now. */
+  onPresent: (doc: PmNode) => void
 }
 
 function download(name: string, type: string, text: string) {
@@ -53,7 +57,7 @@ function Row({ icon, label, detail, danger = false, onClick }: { icon: ReactNode
 const ICON = { size: 20, strokeWidth: 2, "aria-hidden": true } as const
 
 /** PhoneExport: the note's More menu. Export, copy, history, lock and delete. */
-export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, onHistory, onLock, onRemoveLock, onDelete, onToggleFavourite }: Props) {
+export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, onHistory, onLock, onRemoveLock, onDelete, onToggleFavourite, onPdf, onPresent }: Props) {
   const { showToast } = useToast()
   const title = note.title || "Untitled"
   const json = (): PmNode | null => (api ? (api.editor.getJSON() as PmNode) : null)
@@ -90,7 +94,20 @@ export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, onHi
       </div>
       <div className="flex flex-col gap-2">
         <span className="t-label">Export as</span>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            className="chip"
+            style={{ height: 72, flexDirection: "column", justifyContent: "center", gap: 6 }}
+            disabled={!api}
+            onClick={() => {
+              const doc = json()
+              if (doc) onPdf(doc)
+            }}
+          >
+            <FileDown {...ICON} />
+            PDF
+          </button>
           <button type="button" className="chip" style={{ height: 72, flexDirection: "column", justifyContent: "center", gap: 6 }} disabled={!api} onClick={() => exportAs("markdown")}>
             <FileCode {...ICON} />
             Markdown
@@ -103,6 +120,15 @@ export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, onHi
       </div>
       <div className="list">
         <Row icon={<Copy {...ICON} />} label="Copy as text" detail="Paste into WhatsApp, email or anywhere" onClick={() => void copy()} />
+        <Row
+          icon={<Presentation {...ICON} />}
+          label="Present"
+          detail="Full screen, one section at a time"
+          onClick={() => {
+            const doc = json()
+            if (doc) onPresent(doc)
+          }}
+        />
         {note.locked ? null : <Row icon={<History {...ICON} />} label="Version history" detail="See and restore earlier versions" onClick={onHistory} />}
         <Row
           icon={<Star {...ICON} />}
