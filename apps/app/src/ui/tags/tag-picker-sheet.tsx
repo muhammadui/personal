@@ -1,4 +1,4 @@
-import { Field, List, Sheet, TextInput } from "@personal/ui"
+import { Button, Field, List, Sheet, TextInput } from "@personal/ui"
 import { Check, Hash, Plus } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { addTag, normaliseTagName, tagNote, tagTask, tagsForNote, tagsForTask, untagNote, untagTask } from "@personal/client"
@@ -80,6 +80,9 @@ export function TagPickerSheet({ open, onClose, kind, itemId }: Props) {
           ) : null}
         </List>
       </div>
+      <Button size="xl" block onClick={onClose}>
+        Done
+      </Button>
     </Sheet>
   )
 }

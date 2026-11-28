@@ -204,14 +204,14 @@ export function NotesPage() {
           ) : null}
           {!tag ? (
             <div className="enter enter-2 flex gap-2 overflow-x-auto">
-              <Chip on={!pinnedOnly} onClick={() => setPinnedOnly(false)}>
+              <Chip on={!pinnedOnly} className="shrink-0 whitespace-nowrap" onClick={() => setPinnedOnly(false)}>
                 All · {notes.length}
               </Chip>
-              <Chip on={pinnedOnly} onClick={() => setPinnedOnly(true)}>
+              <Chip on={pinnedOnly} className="shrink-0 whitespace-nowrap" onClick={() => setPinnedOnly(true)}>
                 Pinned · {notes.filter((n) => n.pinned).length}
               </Chip>
               {subfolders.map((n) => (
-                <Chip key={n.folder.id} className="shrink-0" onClick={() => openFolder(n.folder.id)}>
+                <Chip key={n.folder.id} className="shrink-0 whitespace-nowrap" onClick={() => openFolder(n.folder.id)}>
                   <Folder {...ICON14} />
                   {n.folder.name}
                   {n.count ? ` · ${n.count}` : ""}
@@ -219,7 +219,7 @@ export function NotesPage() {
               ))}
               {!folder
                 ? usedTags.map((t) => (
-                    <Chip key={t.id} className="shrink-0" onClick={() => openTag(t.id)}>
+                    <Chip key={t.id} className="shrink-0 whitespace-nowrap" onClick={() => openTag(t.id)}>
                       <Hash {...ICON14} />
                       {t.name}
                     </Chip>
