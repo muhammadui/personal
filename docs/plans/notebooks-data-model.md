@@ -1,6 +1,6 @@
 # Plan: R1-1, the data model for handwritten notebooks
 
-Status: proposed, 28 Nov 2026. Waiting for the owner's OK on the open questions (section 12).
+Status: approved 28 Nov 2026. The owner said "go with your best recommendations": every open question in section 12 is answered with the recommended option (erase wins; one move wins deterministically; cuts eraser; storage meter + page cap; per-page versions, 10 per page; locked notebooks expose page count/order/paper/bookmarks only; full download on first sign-in; ~6,000 strokes per page; perfect-freehand, polygon-clipping, pdf-lib approved; A4 portrait default; step-0 release required first, already live).
 
 ## 1. For the owner (plain English)
 
