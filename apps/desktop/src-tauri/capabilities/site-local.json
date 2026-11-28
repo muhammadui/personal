@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "site-local",
+  "description": "Local testing only (tauri.local.conf.json): the same rights as `site` for a local preview build of the web app. Not enabled in release builds.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://localhost:4173/*"]
+  },
+  "permissions": ["allow-notify", "allow-page-ready"]
+}

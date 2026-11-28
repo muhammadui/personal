@@ -13,6 +13,8 @@ Personal is an offline-first notes and todo app for the web (installable PWA). E
 | `security.md` | You touch locked notes, RLS, CSP, export or account deletion |
 | `roadmap.md` | You need phases, gates, acceptance tests, risks or open questions |
 | `design/README.md` | Before any UI work: tokens, components, motion, approved screens |
+| `desktop.md` | You touch the desktop shell (`apps/desktop`) or the `window.personalDesktop` hooks |
+| `desktop-releasing.md` | You set up or run desktop releases and the self-updater |
 | `push-field-test.md` | Testing reminder notifications by hand on real devices |
 | `decisions.md` | Before reversing or questioning any technical choice |
 | `tasks/phase-0.md` | You are picking the next task |
