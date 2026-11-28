@@ -8,7 +8,8 @@ Everything runs at $0: Cloudflare Workers free plan and Neon free plan (see `dec
 - Client (browser / installed PWA):
   - React UI
   - Local store: IndexedDB (Dexie) for records, the outbox and the Yjs update log; MiniSearch index
-  - Sync engine + outbox (in `packages/core` and `apps/app/src/sync`)
+  - Sync engine + outbox (protocol and merge rules in `packages/core`; the engine in `packages/client`)
+  - Shared data layer `packages/client`: local store, outbox, sync engine, note bodies, locked notes, search, export, reminder maths, password prehash. No React and no browser globals; the platform comes in as adapters (database, network, environment events, Argon2id; see `packages/client/README.md`). The web app passes the browser adapters; the phone app will pass its own
   - Service worker: offline app shell (Workbox precache) and Web Push (`push`, `notificationclick`), modelled on the owner's Chop app
 - Server: one Cloudflare Worker at `https://notes.muhammadbniu.com`
   - Static assets: the built app (free and unlimited on Cloudflare)
@@ -47,6 +48,7 @@ apps/
   api/          Cloudflare Worker: Hono API, Better Auth, UserHub Durable Object, migrations
 packages/
   core/         Zod schemas, types, HLC, merge rules, sync protocol, recurrence, reminder IDs
+  client/       Shared client data layer: Dexie store, outbox, sync engine, notes, search, adapters
   ui/           Shared components
 docs/           This spec
 ```
