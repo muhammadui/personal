@@ -94,6 +94,8 @@ Rough rates: 1,600 – 4,400 rows/s for bulk writes, 17,000 – 60,000 rows/s fo
 3. **Keep the two patches small and documented,** and report both indexeddbshim issues and the `v`-flag issue upstream so the patches can go.
 4. **`packages/client` must be inside the Babel override** in `apps/mobile/babel.config.js` (it already matches `packages/`).
 
+**Status (N-B2):** conditions 1, 2 and 4 are done. The self-test runs at every start (`apps/mobile/src/storage/self-test.ts`, 0.3–0.6 s on the Android emulator). Removing `packages/` from the Babel override made it fail on the emulator (`PrematureCommitError` in `Store.create`) and the app showed "This version can't save safely", which proves both that Metro hands the override the real `packages/client` paths and that the check catches the failure. The test screen is still at `personal://storage-test` and now runs the real `@personal/client` code. Condition 3 (reporting upstream) is still open.
+
 ### Open questions and what was not verified
 
 - **Real phones:** only an emulator and a simulator were used. Real low-end Android phones will be slower.
