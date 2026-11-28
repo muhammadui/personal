@@ -32,7 +32,14 @@ const listsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { new?: boolean } => (search.new === true || search.new === "true" ? { new: true } : {}),
 })
 const listRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists/$listId", component: ListPage })
-const notesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notes", component: NotesPage })
+const notesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/notes",
+  component: NotesPage,
+  // Filter by a folder (with its subfolders) or by a tag.
+  validateSearch: (search: Record<string, unknown>): { folder?: string; tag?: string } =>
+    typeof search.folder === "string" ? { folder: search.folder } : typeof search.tag === "string" ? { tag: search.tag } : {},
+})
 const noteRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notes/$noteId", component: NotePage })
 const trashRoute = createRoute({ getParentRoute: () => rootRoute, path: "/trash", component: TrashPage })
 const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notifications", component: NotificationsPage })

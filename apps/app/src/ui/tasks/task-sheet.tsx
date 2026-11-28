@@ -1,8 +1,8 @@
 import type { Task } from "@personal/core"
 import { Badge, Button, Checkbox, IconButton, List, RowButton, Sheet, Switch } from "@personal/ui"
-import { Bell, CalendarDays, ChevronLeft, Flag, ListIcon, Repeat, SignalHigh, Trash2, X } from "lucide-react"
+import { Bell, CalendarDays, ChevronLeft, Flag, Hash, ListIcon, Repeat, SignalHigh, Trash2, X } from "lucide-react"
 import { useState } from "react"
-import { activeReminderFor, cancelReminder, completeTask, reopenTask, setReminder, type Stored } from "@personal/client"
+import { activeReminderFor, cancelReminder, completeTask, reopenTask, setReminder, tagsForTask, type Stored } from "@personal/client"
 import { useStore } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
 import { dateLabel, dueLabel, fromInputValues, toInputValues } from "../format"
@@ -14,6 +14,7 @@ import { DueSheet, type DueValue } from "../reminders/due-sheet"
 import { reminderChoiceFor, reminderFireAt } from "../reminders/reminder-offset"
 import { emitUi } from "../shell/events"
 import { useToast } from "../shell/toast-provider"
+import { TagPickerSheet } from "../tags/tag-picker-sheet"
 import { EditableText } from "./editable-text"
 import { OptionSheet } from "./option-sheet"
 import { repeatShort } from "./repeat-options"
@@ -29,7 +30,7 @@ const PRIORITIES: { value: Task["priority"]; label: string }[] = [
 ]
 
 type Props = { taskId: string | null; onClose: () => void; onOpenTask: (id: string) => void }
-type Picker = null | "due" | "repeat" | "priority" | "list"
+type Picker = null | "due" | "repeat" | "priority" | "list" | "tags"
 
 /** PhoneTask / TaskPanel: full screen on phones, side panel on desktop. Every change saves at once. */
 export function TaskSheet({ taskId, onClose, onOpenTask }: Props) {
@@ -41,6 +42,7 @@ export function TaskSheet({ taskId, onClose, onOpenTask }: Props) {
   const [picker, setPicker] = useState<Picker>(null)
   const task = useLiveQuery<Stored<"tasks"> | null | undefined>(async () => (taskId ? ((await store.db.tasks.get(taskId)) ?? null) : null), [store, taskId], undefined)
   const reminder = useLiveQuery(async () => (taskId ? activeReminderFor(store.db, taskId) : undefined), [store, taskId], undefined)
+  const tags = useLiveQuery(async () => (taskId ? tagsForTask(store.db, taskId) : []), [store, taskId], [] as Stored<"tags">[])
   const current = task && task.id === taskId && !task.deleted_at ? task : null
   const inbox = lists.find((l) => l.is_inbox)
   const list = current ? (lists.find((l) => l.id === current.list_id) ?? inbox) : undefined
@@ -161,6 +163,12 @@ export function TaskSheet({ taskId, onClose, onOpenTask }: Props) {
                     onClick={() => setPicker("list")}
                   />
                 ) : null}
+                <RowButton
+                  icon={<Hash size={20} strokeWidth={2} aria-hidden />}
+                  label="Tags"
+                  value={tags.length ? <span style={{ color: "var(--text-accent)" }}>{tags.map((t) => `#${t.name}`).join(" ")}</span> : "None"}
+                  onClick={() => setPicker("tags")}
+                />
                 <div className="task" style={{ minHeight: 52 }}>
                   <span className="flex" style={{ color: "var(--ink-muted)" }}>
                     <Flag size={20} strokeWidth={2} aria-hidden />
@@ -212,6 +220,7 @@ export function TaskSheet({ taskId, onClose, onOpenTask }: Props) {
               onChange={changeRepeat}
             />
           ) : null}
+          {picker === "tags" ? <TagPickerSheet open onClose={() => setPicker(null)} kind="task" itemId={current.id} /> : null}
           {picker === "priority" ? <OptionSheet open onClose={() => setPicker(null)} title="Priority" value={current.priority} options={PRIORITIES} onPick={(priority) => update({ priority })} /> : null}
           {picker === "list" ? (
             <OptionSheet

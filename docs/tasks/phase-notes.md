@@ -23,7 +23,7 @@ Numbers in brackets refer to that list.
 Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds and `pnpm typecheck && pnpm lint && pnpm test` pass. Each task gets a short plan first. Tasks that change the data model, auth or sharing get the owner's OK on that plan.
 
 ## R0 — Finish what we have
-- [ ] **R0-1 Folders and tags on screen** [17, 62]: create, rename and nest folders, tag notes and tasks, filter by folder or tag. Done when: they sync and survive offline edits on two devices.
+- [x] **R0-1 Folders and tags on screen** [17, 62]: create, rename and nest folders, tag notes and tasks, filter by folder or tag. Done when: they sync and survive offline edits on two devices.
 - [ ] **R0-2 Tables and images in typed notes** [31]. Images need file storage (R3-1). Done when: tables merge between two offline devices.
 - [ ] **R0-3 Export to PDF** [71, 72]: typed notes now, and handwriting once R1 lands.
   - Typed notes: done 28 Nov 2026. Note actions → PDF opens the system print dialog with a print-only copy of the note (Save as PDF). Leave the box open until handwriting can be exported (R1).

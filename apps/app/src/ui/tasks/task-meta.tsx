@@ -11,6 +11,8 @@ export type TaskMetaContext = {
   reminderAt?: string | undefined
   list?: { name: string; colour: string | null | undefined; inbox: boolean } | undefined
   unsynced?: boolean
+  /** Tag names, shown as "#name". */
+  tags?: string[] | undefined
 }
 
 /** The meta line of a task row: due, reminder, list, repeat, flag, unsynced. */
@@ -51,6 +53,11 @@ export function TaskMeta({ task, ctx }: { task: Stored<"tasks">; ctx: TaskMetaCo
           {repeatShort(task.recurrence_rule)}
         </span>
       ) : null}
+      {ctx.tags?.map((name) => (
+        <span key={name} className="meta-item meta-accent">
+          #{name}
+        </span>
+      ))}
       {task.flagged && !done ? (
         <span className="meta-item meta-accent">
           <Flag aria-hidden strokeWidth={2} />

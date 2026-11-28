@@ -1,11 +1,13 @@
 import { Button, Card, Dialog, EmptyState, IconButton, SectionLabel, SyncStatus } from "@personal/ui"
 import { useNavigate, useParams } from "@tanstack/react-router"
-import { Bell, ChevronLeft, FileText, Lock, MoreHorizontal, Pin, PinOff } from "lucide-react"
+import { Bell, ChevronLeft, FileText, Hash, Lock, MoreHorizontal, Pin, PinOff } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
-import { activeReminderFor, cancelReminder, isOpenableNote, lockNote, removeLock, setReminder, unlockedKey, type Stored } from "@personal/client"
+import { activeReminderFor, cancelReminder, folderPath, isOpenableNote, lockNote, moveNoteToFolder, removeLock, setReminder, tagsForNote, unlockedKey, type Stored } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
+import { FolderPickerSheet } from "../ui/folders/folder-picker-sheet"
 import { dueLabel, editedLabel, editedOnLabel } from "../ui/format"
+import { useFolders } from "../ui/hooks/use-folders"
 import { useNow } from "../ui/hooks/use-now"
 import { useTimeZone } from "../ui/hooks/use-time-zone"
 import { LockSheet } from "../ui/notes/lock-sheet"
@@ -21,6 +23,8 @@ import { DueSheet } from "../ui/reminders/due-sheet"
 import { emitUi } from "../ui/shell/events"
 import { useToast } from "../ui/shell/toast-provider"
 import { useSyncLabel } from "../ui/shell/use-sync-label"
+import { TagChips } from "../ui/tags/tag-chips"
+import { TagPickerSheet } from "../ui/tags/tag-picker-sheet"
 
 /** Let React unmount the editor (and its Y.Doc handle) before the stored updates are rewritten. */
 const nextTick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -43,6 +47,9 @@ export function NotePage() {
   const [presenting, setPresenting] = useState(false)
   /** The note as it was when presenting started; kept while the presentation fades out. */
   const [presentDoc, setPresentDoc] = useState<PmNode | null>(null)
+  const [moving, setMoving] = useState(false)
+  const [tagging, setTagging] = useState(false)
+  const { folders } = useFolders()
   const [api, setApi] = useState<NoteApi | null>(null)
   /** The note key while a locked note is open. Forgotten when the app is hidden. */
   const [key, setKey] = useState<CryptoKey | undefined>(() => unlockedKey(noteId))
@@ -51,6 +58,7 @@ export function NotePage() {
   const printer = useNotePrint(useCallback((message: string) => showToast({ message }), [showToast]))
   const note = useLiveQuery<Stored<"notes"> | null | undefined>(async () => (await store.db.notes.get(noteId)) ?? null, [store, noteId], undefined)
   const reminder = useLiveQuery(() => activeReminderFor(store.db, noteId), [store, noteId], undefined)
+  const tags = useLiveQuery(() => tagsForNote(store.db, noteId), [store, noteId], [] as Stored<"tags">[])
 
   useEffect(() => {
     if (note && !note.deleted_at && isOpenableNote(note)) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
@@ -139,16 +147,26 @@ export function NotePage() {
     void navigate({ to: "/notes" })
   }
 
+  const path = folderPath(folders, note.folder_id)
+  const pathText = path.map((f) => f.name).join(" / ")
+  const inFolder = path.length > 0 ? path[path.length - 1]!.id : null
+  const back = () => void navigate(inFolder ? { to: "/notes", search: { folder: inFolder } } : { to: "/notes" })
+
   const saved = sync.state === "off" ? <SyncStatus pill state="off" label={sync.pending ? `Offline · ${sync.pending} saved on this device` : "Saved on this device"} /> : <SyncStatus state="ok" label="Saved" />
 
   return (
     <div className="flex flex-col gap-3 md:flex-row md:gap-10">
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <header className="-mx-3 flex items-center gap-1 md:mx-0 md:gap-2.5">
-          <button type="button" className="btn btn-ghost" style={{ padding: "0 8px", gap: 2, color: "var(--text-accent)" }} onClick={() => void navigate({ to: "/notes" })}>
+          <button type="button" className="btn btn-ghost" style={{ padding: "0 8px", gap: 2, color: "var(--text-accent)" }} onClick={back}>
             <ChevronLeft size={20} strokeWidth={2} aria-hidden />
             Notes
           </button>
+          {pathText ? (
+            <button type="button" className="t-meta min-w-0 truncate border-0 bg-transparent p-0 text-left" style={{ cursor: "pointer" }} aria-label={`In ${pathText}. Move to another folder`} onClick={() => setMoving(true)}>
+              {pathText}
+            </button>
+          ) : null}
           <span className="flex-1" />
           <span className="mr-1">{saved}</span>
           {note.locked ? (
@@ -171,6 +189,13 @@ export function NotePage() {
           </Button>
         </header>
         <span className="t-meta">{editedLabel(note.updated_at, now, timeZone)}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <TagChips tags={tags} />
+          <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--text-accent)", padding: "0 8px" }} onClick={() => setTagging(true)}>
+            <Hash size={14} strokeWidth={2} aria-hidden />
+            {tags.length ? "Edit tags" : "Add tag"}
+          </button>
+        </div>
         {changingLock ? <p className="pt-6 text-base text-faint">{note.locked ? "Removing the lock…" : "Locking…"}</p> : <NoteEditor noteId={note.id} cryptoKey={note.locked ? key : undefined} onReady={setApi} />}
       </div>
 
@@ -219,6 +244,15 @@ export function NotePage() {
         api={api}
         now={now}
         timeZone={timeZone}
+        folderLabel={pathText}
+        onMove={() => {
+          setMenu(false)
+          setMoving(true)
+        }}
+        onTags={() => {
+          setMenu(false)
+          setTagging(true)
+        }}
         onHistory={() => {
           setMenu(false)
           setHistory(true)
@@ -251,6 +285,18 @@ export function NotePage() {
       />
       <PresentationMode open={presenting} onClose={() => setPresenting(false)} doc={presentDoc} />
       {printer.element}
+      <FolderPickerSheet
+        open={moving}
+        onClose={() => setMoving(false)}
+        title="Move to folder"
+        value={inFolder}
+        noneLabel="Not in a folder"
+        onPick={(id) => {
+          void moveNoteToFolder(store, note.id, id)
+          showToast({ message: id ? `Moved to ${folders.find((f) => f.id === id)?.name ?? "folder"}` : "Removed from its folder" })
+        }}
+      />
+      {tagging ? <TagPickerSheet open onClose={() => setTagging(false)} kind="note" itemId={note.id} /> : null}
       <LockSheet open={locking} onClose={() => setLocking(false)} onLock={lock} />
       <VersionHistory open={history} onClose={() => setHistory(false)} store={store} noteId={note.id} title={note.title} doc={api?.doc ?? null} timeZone={timeZone} />
       <Dialog

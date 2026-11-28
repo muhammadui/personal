@@ -1,11 +1,14 @@
 import { Avatar, Button, Kbd, NavItem, SectionLabel, SyncStatus } from "@personal/ui"
-import { Link, useNavigate } from "@tanstack/react-router"
-import { BellRing, CalendarDays, CircleCheck, FileText, Flag, Inbox, Plus, Search, Settings, Sun, Trash2 } from "lucide-react"
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
+import { BellRing, CalendarDays, CircleCheck, FileText, Flag, Hash, Inbox, Plus, Search, Settings, Sun, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
 import { addNote, todayTasks } from "@personal/client"
 import { useSession } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
 import { BrandMark } from "../brand-mark"
+import { FolderIcon } from "../folders/folder-icon"
+import { useFolders } from "../hooks/use-folders"
+import { useTags } from "../hooks/use-tags"
 import { useLists } from "../hooks/use-lists"
 import { useNow } from "../hooks/use-now"
 import { useTimeZone } from "../hooks/use-time-zone"
@@ -42,6 +45,11 @@ export function Sidebar() {
   const today = useLiveQuery(() => todayTasks(store.db, new Date(), timeZone), [store, timeZone, now.getUTCHours()], null)
   const notesCount = useLiveQuery(() => store.db.notes.filter((n) => !n.deleted_at).count(), [store], 0)
   const inbox = lists.find((l) => l.is_inbox)
+  const { tree } = useFolders()
+  const { tags } = useTags()
+  const usedTags = tags.filter((t) => t.notes + t.tasks > 0)
+  const location = useRouterState({ select: (s) => s.location })
+  const notesSearch = location.pathname === "/notes" ? (location.search as { folder?: string; tag?: string }) : null
 
   return (
     <nav aria-label="Main" className="sidebar sticky top-0 hidden h-dvh w-[248px] shrink-0 overflow-y-auto md:flex">
@@ -92,9 +100,56 @@ export function Sidebar() {
       </div>
       <div className="nav-group">
         <SectionLabel as="span">Notes</SectionLabel>
-        <Item to="/notes" icon={<FileText {...ICON} />} label="All notes" count={notesCount} />
+        <NavItem
+          icon={<FileText {...ICON} />}
+          label="All notes"
+          count={notesCount || undefined}
+          active={Boolean(notesSearch && !notesSearch.folder && !notesSearch.tag)}
+          render={({ className, children }) => (
+            <Link to="/notes" className={className} aria-current={notesSearch && !notesSearch.folder && !notesSearch.tag ? "page" : undefined}>
+              {children}
+            </Link>
+          )}
+        />
+        {tree.map((n) => (
+          <NavItem
+            key={n.folder.id}
+            icon={
+              <span className="flex" style={{ paddingLeft: Math.min(n.depth, 4) * 16 }}>
+                <FolderIcon colour={n.folder.colour} />
+              </span>
+            }
+            label={n.folder.name}
+            count={n.count || undefined}
+            active={notesSearch?.folder === n.folder.id}
+            render={({ className, children }) => (
+              <Link to="/notes" search={{ folder: n.folder.id }} className={className} aria-current={notesSearch?.folder === n.folder.id ? "page" : undefined}>
+                {children}
+              </Link>
+            )}
+          />
+        ))}
         <Item to="/trash" icon={<Trash2 {...ICON} />} label="Trash" />
       </div>
+      {usedTags.length > 0 ? (
+        <div className="nav-group">
+          <SectionLabel as="span">Tags</SectionLabel>
+          {usedTags.map((t) => (
+            <NavItem
+              key={t.id}
+              icon={<Hash {...ICON} />}
+              label={t.name}
+              count={t.notes + t.tasks || undefined}
+              active={notesSearch?.tag === t.id}
+              render={({ className, children }) => (
+                <Link to="/notes" search={{ tag: t.id }} className={className} aria-current={notesSearch?.tag === t.id ? "page" : undefined}>
+                  {children}
+                </Link>
+              )}
+            />
+          ))}
+        </div>
+      ) : null}
       <div className="nav-group">
         <SectionLabel as="span">Lists</SectionLabel>
         {lists
