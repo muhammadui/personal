@@ -27,7 +27,7 @@ const HEADINGS: Record<Exclude<TemplateId, "blank">, string[]> = {
   meeting: ["Attendees", "Agenda", "Notes", "Decisions", "Action items"],
   "weekly-review": ["Wins", "What didn't go to plan", "What I learned", "Priorities for next week"],
   journal: ["Grateful for", "What happened today", "On my mind", "Tomorrow"],
-  cornell: ["Questions and key words", "Notes", "Summary"],
+  cornell: ["Summary"],
   "daily-planner": ["Top three", "Schedule", "Other tasks", "Notes"],
 }
 
@@ -60,6 +60,20 @@ describe("note templates", () => {
       })
     })
   }
+
+  it("Cornell notes is a two-column table (cues, notes) with a header row, then a summary", () => {
+    const content = templateById("cornell").build(now, LAGOS)!
+    const tableNode = content.content![1]!
+    expect(tableNode.type).toBe("table")
+    const [head, ...rows] = tableNode.content!
+    expect(head!.content!.map((c) => c.type)).toEqual(["tableHeader", "tableHeader"])
+    expect(head!.content!.map(blockText)).toEqual(["Questions and key words", "Notes"])
+    expect(rows.length).toBeGreaterThan(0)
+    for (const r of rows) expect(r.content!.map((c) => c.type)).toEqual(["tableCell", "tableCell"])
+    const text = docPlainText(prosemirrorJSONToYDoc(schema, content, "default"))
+    expect(text).toContain("Questions and key words")
+    expect(text).toContain("Notes")
+  })
 
   it("uses the user's time zone for the date", () => {
     // 23:30 on Saturday in UTC is already Sunday in Lagos.

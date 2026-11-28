@@ -100,6 +100,32 @@ function Block({ node }: { node: PmNode }): ReactNode {
       )
     case "horizontalRule":
       return <hr />
+    case "table":
+      return (
+        <div className="note-table">
+          <table>
+            <tbody>
+              {(node.content ?? []).map((row, r) => (
+                <tr key={r}>
+                  {(row.content ?? []).map((cell, c) => {
+                    const span = { colSpan: Number(cell.attrs?.colspan ?? 1) || 1, rowSpan: Number(cell.attrs?.rowspan ?? 1) || 1 }
+                    const inner = <NoteBlocks nodes={cell.content} />
+                    return cell.type === "tableHeader" ? (
+                      <th key={c} scope="col" {...span}>
+                        {inner}
+                      </th>
+                    ) : (
+                      <td key={c} {...span}>
+                        {inner}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
     default:
       return node.content ? <NoteBlocks nodes={node.content} /> : null
   }

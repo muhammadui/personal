@@ -34,6 +34,7 @@
 .btn[disabled]{opacity:.4;pointer-events:none}
 .icon-btn{width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--surface);color:var(--ink-secondary);cursor:pointer;position:relative;text-decoration:none;transition:background-color var(--dur-fast) var(--ease-standard),color var(--dur-fast),transform var(--dur-instant) var(--ease-standard)}
 .icon-btn:hover{background:var(--surface-sunken);color:var(--ink)}.icon-btn:active{transform:scale(.94)}
+.icon-btn:disabled{opacity:.4;cursor:default;pointer-events:none}
 .icon-btn-lg{width:44px;height:44px}.icon-btn-plain{border-color:transparent;background:transparent}
 .icon-btn .pip{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:var(--radius-full);background:var(--warn);box-shadow:0 0 0 2px var(--surface)}
 
@@ -292,6 +293,23 @@ select.input{appearance:auto;padding-right:10px}
 .note-body .ProseMirror blockquote{border-left:2px solid var(--line-control);padding-left:12px;color:var(--ink-muted)}
 .note-body .ProseMirror hr{border:0;border-top:1px solid var(--line);margin:24px 0}
 .note-body .ProseMirror a{color:var(--text-accent)}
+/* Tables in notes (R0-2): editor and read-only views share the grid; wide tables scroll sideways */
+:is(.note-body .ProseMirror .tableWrapper,.note-doc .note-table){overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface)}
+:is(.note-body .ProseMirror,.note-doc) table{border-collapse:collapse;width:100%;margin:0}
+:is(.note-body .ProseMirror,.note-doc) :is(td,th){position:relative;border:1px solid var(--line);padding:8px 12px;vertical-align:top;text-align:left;font:500 15px/22px var(--font-sans);letter-spacing:0;color:var(--ink-secondary);min-width:96px}
+:is(.note-body .ProseMirror,.note-doc) th{background:var(--surface-sunken);font-weight:700;color:var(--ink)}
+:is(.note-body .ProseMirror,.note-doc) tr:first-child>*{border-top:0}
+:is(.note-body .ProseMirror,.note-doc) tr:last-child>*{border-bottom:0}
+:is(.note-body .ProseMirror,.note-doc) tr>:first-child{border-left:0}
+:is(.note-body .ProseMirror,.note-doc) tr>:last-child{border-right:0}
+:is(.note-body .ProseMirror,.note-doc) :is(td,th) p{margin:0}
+:is(.note-body .ProseMirror,.note-doc) :is(td,th)>*+*{margin-top:4px}
+.note-body .ProseMirror .selectedCell{background:var(--tint-blue)}
+/* Table controls under the formatting bar (above it on phones) */
+.table-bar{display:flex;gap:2px;overflow-x:auto;animation:p-fade var(--dur-base) var(--ease-enter) both}
+.table-bar .btn{flex:none}
+@media (max-width:767px){.table-bar .btn{height:44px}}
+@media (min-width:768px){.table-bar{flex-wrap:wrap;overflow-x:visible}}
 /* Search result word marks (PhoneSearch.dc.html) */
 .search-hit{background:var(--tint-blue);color:var(--text-accent);border-radius:var(--radius-xs);padding:0 2px}
 /* Locked note card: placeholder lines instead of preview text (Notes.dc.html) */
@@ -351,6 +369,9 @@ select.input{appearance:auto;padding-right:10px}
   .print-root .note-doc pre{overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}
   .print-root .note-doc :is(pre,code,.note-doc-check){-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .print-root .note-doc a{color:var(--ink);text-decoration:underline}
+  .print-root .note-doc .note-table{overflow:visible}
+  .print-root .note-doc tr{break-inside:avoid;page-break-inside:avoid}
+  .print-root .note-doc th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 /* Presentation mode (R0-8): the note full screen, one section per slide */
 .overlay .present{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--canvas);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);animation:p-fade var(--dur-base) var(--ease-enter) both;touch-action:pan-y}

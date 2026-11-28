@@ -2,7 +2,8 @@
  * Turn a note's ProseMirror JSON (Tiptap `editor.getJSON()`) into Markdown or plain text,
  * for "Copy as text" and "Download as Markdown" (PhoneExport.dc.html).
  * Covers what the editor can make: paragraphs, headings, bold, italic, strike, inline code,
- * links, bulleted, numbered and checklists (nested), code blocks, quotes, rules and line breaks.
+ * links, bulleted, numbered and checklists (nested), code blocks, quotes, rules, line breaks
+ * and tables.
  */
 export type PmMark = { type: string; attrs?: Record<string, unknown> }
 export type PmNode = { type: string; attrs?: Record<string, unknown>; content?: PmNode[]; text?: string; marks?: PmMark[] }
@@ -64,6 +65,27 @@ function listItem(item: PmNode, marker: string, mode: Mode): string {
   return `${marker} ${indent(head, pad).slice(pad.length)}${tail ? `\n${tail}` : ""}`
 }
 
+/** One table cell on one line: its blocks joined with `<br>` (Markdown) or a space (text). */
+function cell(node: PmNode, mode: Mode): string {
+  const parts = (node.content ?? []).map((b) => block(b, mode)).flatMap((b) => b.split("\n")).filter((l) => l.trim() !== "")
+  return parts.join(mode === "markdown" ? "<br>" : " ").trim()
+}
+
+/**
+ * Markdown: a GitHub-style pipe table. Markdown tables always have a header, so the first row
+ * is used as the header even when the note's table has none. Text: one line per row, cells
+ * separated by tabs, so it pastes into a spreadsheet.
+ */
+function table(node: PmNode, mode: Mode): string {
+  const rows = (node.content ?? []).map((row) => (row.content ?? []).map((c) => cell(c, mode)))
+  if (rows.length === 0) return ""
+  if (mode === "text") return rows.map((r) => r.join("\t")).join("\n")
+  const width = Math.max(1, ...rows.map((r) => r.length))
+  const line = (r: string[]) => `| ${Array.from({ length: width }, (_, i) => r[i] ?? "").join(" | ")} |`
+  const [head, ...body] = rows
+  return [line(head!), `|${" --- |".repeat(width)}`, ...body.map(line)].join("\n")
+}
+
 function block(node: PmNode, mode: Mode): string {
   switch (node.type) {
     case "paragraph":
@@ -99,6 +121,8 @@ function block(node: PmNode, mode: Mode): string {
     }
     case "horizontalRule":
       return mode === "markdown" ? "---" : "———"
+    case "table":
+      return table(node, mode)
     default:
       return node.content ? blocks(node.content, mode) : inline([node], mode)
   }

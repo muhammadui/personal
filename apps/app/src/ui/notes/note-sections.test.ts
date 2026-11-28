@@ -10,6 +10,15 @@ const doc = (...content: PmNode[]): PmNode => ({ type: "doc", content })
 
 const titles = (d: PmNode) => splitSlides(d).map((s) => (s.heading ? blockText(s.heading) : null))
 
+const emptyTable: PmNode = { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", content: [p()] }] }] }
+
+describe("tables", () => {
+  it("keep an empty table on its slide (the grid is something to show)", () => {
+    const slides = splitSlides(doc(p("Budget"), h(2, "Costs"), emptyTable))
+    expect(slides.map((s) => s.blocks.map((b) => b.type))).toEqual([[], ["table"]])
+  })
+})
+
 describe("splitTitle", () => {
   it("takes the first line out of the body as the title", () => {
     const { title, body } = splitTitle(doc(p("Kickoff"), p("Agenda below"), bullets("One")), "ignored")

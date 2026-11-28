@@ -51,6 +51,20 @@ describe("docToMarkdown", () => {
     expect(docToMarkdown(d)).toBe("> Quoted\n\n---\n\na  \nb\n")
   })
 
+  it("writes tables as pipe tables, the first row as the header", () => {
+    const row = (type: string, ...cells: PmNode[][]): PmNode => ({ type: "tableRow", content: cells.map((c) => ({ type, content: c })) })
+    const d = doc({
+      type: "table",
+      content: [
+        row("tableHeader", [p(t("Item"))], [p(t("Cost"))]),
+        row("tableCell", [p(t("Rent", "bold"))], [p(t("a|b"))]),
+        row("tableCell", [p(t("Two")), p(t("lines"))], [p()]),
+      ],
+    })
+    expect(docToMarkdown(d)).toBe("| Item | Cost |\n| --- | --- |\n| **Rent** | a\\|b |\n| Two<br>lines |  |\n")
+    expect(docToText(d)).toBe("Item\tCost\nRent\ta|b\nTwo lines") // trailing empty cell trimmed with the note's end
+  })
+
   it("handles an empty document", () => {
     expect(docToMarkdown(doc())).toBe("\n")
     expect(docToMarkdown({ type: "doc" })).toBe("\n")

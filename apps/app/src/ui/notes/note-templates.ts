@@ -26,6 +26,14 @@ const bullets = (...items: string[]): PmNode => ({ type: "bulletList", content: 
 const numbered = (...items: string[]): PmNode => ({ type: "orderedList", attrs: { start: 1 }, content: items.map((i) => ({ type: "listItem", content: [para(i)] })) })
 const checklist = (...items: string[]): PmNode => ({ type: "taskList", content: items.map((i) => ({ type: "taskItem", attrs: { checked: false }, content: [para(i)] })) })
 const doc = (...content: PmNode[]): PmNode => ({ type: "doc", content })
+/** A table with a header row and `rows` empty rows under it. */
+const table = (headers: string[], rows: number): PmNode => ({
+  type: "table",
+  content: [
+    { type: "tableRow", content: headers.map((h) => ({ type: "tableHeader", content: [para(h)] })) },
+    ...Array.from({ length: rows }, () => ({ type: "tableRow", content: headers.map(() => ({ type: "tableCell", content: [para()] })) })),
+  ],
+})
 
 /** "28 November" in the time zone. */
 function dayMonth(date: Date, timeZone: string): string {
@@ -63,7 +71,8 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   {
     id: "cornell",
     name: "Cornell notes",
-    build: (now, tz) => doc(para(`Cornell notes, ${dayMonth(now, tz)}`), heading("Questions and key words"), bullets(""), heading("Notes"), para(), heading("Summary"), para()),
+    // The classic layout: cues on the left, notes on the right, a summary underneath.
+    build: (now, tz) => doc(para(`Cornell notes, ${dayMonth(now, tz)}`), table(["Questions and key words", "Notes"], 3), heading("Summary"), para()),
   },
   {
     id: "daily-planner",
