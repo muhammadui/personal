@@ -27,7 +27,7 @@ Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds an
 - [ ] **R0-2 Tables and images in typed notes** [31]. Images need file storage (R3-1). Done when: tables merge between two offline devices.
 - [ ] **R0-3 Export to PDF** [71, 72]: typed notes now, and handwriting once R1 lands.
 - [ ] **R0-4 Daily backup** [57]: a nightly export the owner can restore. Done when: a restore drill on a test database works.
-- [ ] **R0-5 Calendar link** [58]: a private one-way link for Google, Apple and Outlook calendars.
+- [x] **R0-5 Calendar link** [58]: a private one-way link for Google, Apple and Outlook calendars. Settings → Calendar; see docs/reminders.md "Calendar link".
 - [ ] **R0-6 Quick note** [20]: one tap opens a blank note. Phone widget and shortcut, plus desktop shortcut.
 - [ ] **R0-7 Templates** [24]: planner, weekly review, meeting, journal, Cornell, plus the owner's own.
 - [ ] **R0-8 Presentation mode** [56]: a note or notebook full screen; swipe between pages.

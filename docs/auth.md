@@ -23,6 +23,7 @@ Sign-up and sign-in use email + password through self-hosted Better Auth running
 - Better Auth session cookie: HttpOnly, Secure, SameSite=Lax, same origin as the app. Expires after 60 days without use; renewed while in use.
 - Settings → Devices lists sessions (device name, last seen); any session can be revoked remotely.
 - The sync API, WebSocket and push endpoints all require a valid session.
+- One exception: the calendar feed (`GET /api/calendar/<token>.ics`) has no session, because calendar apps cannot sign in. Its unguessable token is the credential (`security.md` "Calendar link"). Making, replacing and turning off the link need a session.
 
 ## Native apps (phone, and desktop if it bundles the app)
 Native apps use the same accounts, allowlist, rate limits, email codes and Argon2id prehash as the web app. Only the way the session travels differs, because a native app has no browser cookie jar.
