@@ -6,7 +6,7 @@ Four phases, each closed by a gate. Sync is built and proven in Phase 0 before f
 | --- | --- | --- |
 | 0 Foundations | Monorepo, CI, auth, data model, sync engine + outbox, Yjs doc sync, two-device test rig, PWA shell, free deploy | Gate 1: random offline edits on simulated devices always converge (property tests) |
 | 1 Usable MVP | Text notes, folders, tags, tasks, recurrence, reminders + push, notification centre, offline search, locked notes | Gate 2: owner uses it daily on Mac + iPhone with no lost edits |
-| 2 Rich notes | Handwriting, images, voice, export, split view, quiet hours, checklist → task | Gate 3: strokes and media sync without loss |
+| 2 Rich notes | Handwriting, images, voice, export, split view, quiet hours, checklist → task. Scope widened 2026-11-28 by the owner's Goodnotes picks: `docs/tasks/phase-notes.md` (R0–R7) | Gate 3: strokes and media sync without loss |
 | 3 Later | PDF annotation, handwriting to text, shared notes, desktop (Tauri), native mobile apps | — |
 
 ## Phase 1 acceptance tests (Playwright where possible)

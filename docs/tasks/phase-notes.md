@@ -1,0 +1,87 @@
+# Phase R — Rich notes (scope chosen by the owner, 28 Nov 2026)
+
+The owner picked from the full Goodnotes list (`docs/plans/native-app-and-ideas.md`, Part 3):
+- every item marked Add and every item marked Later;
+- finishing every item marked Have;
+- these extras: 29, 30, 32, 39, 41, 53, and 63 without grading.
+
+Numbers in brackets refer to that list.
+
+**Not in scope:**
+- [11] layers;
+- [12] page timer;
+- [15] maths AI;
+- [25] marketplace;
+- [42] image generation;
+- [50] live meeting transcription;
+- [52] call-app integrations;
+- [54] real-time co-editing with others;
+- [55] shared sticky-note boards;
+- [73–75] paid plans, teams/SSO and certifications;
+- grading in classroom tools.
+
+Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds and `pnpm typecheck && pnpm lint && pnpm test` pass. Each task gets a short plan first. Tasks that change the data model, auth or sharing get the owner's OK on that plan.
+
+## R0 — Finish what we have
+- [ ] **R0-1 Folders and tags on screen** [17, 62]: create, rename and nest folders, tag notes and tasks, filter by folder or tag. Done when: they sync and survive offline edits on two devices.
+- [ ] **R0-2 Tables and images in typed notes** [31]. Images need file storage (R3-1). Done when: tables merge between two offline devices.
+- [ ] **R0-3 Export to PDF** [71, 72]: typed notes now, and handwriting once R1 lands.
+- [ ] **R0-4 Daily backup** [57]: a nightly export the owner can restore. Done when: a restore drill on a test database works.
+- [ ] **R0-5 Calendar link** [58]: a private one-way link for Google, Apple and Outlook calendars.
+- [ ] **R0-6 Quick note** [20]: one tap opens a blank note. Phone widget and shortcut, plus desktop shortcut.
+- [ ] **R0-7 Templates** [24]: planner, weekly review, meeting, journal, Cornell, plus the owner's own.
+- [ ] **R0-8 Presentation mode** [56]: a note or notebook full screen; swipe between pages.
+
+## R1 — Handwritten notebooks (needs the owner's OK on the data-model plan)
+- [ ] **R1-1 Notebook data model** [16]:
+  - a note kind with pages;
+  - ink strokes stored in the note's Yjs document so they merge;
+  - works with locks, Trash, version history and export.
+  - Done when: random ink edits on simulated offline devices always converge (property test).
+- [ ] **R1-2 Pens** [1, 2, 13]:
+  - pen, highlighter and eraser;
+  - colours from the design tokens, and thickness;
+  - pressure, palm rejection, and a sensitivity setting;
+  - on web, phone and desktop.
+- [ ] **R1-3 Paper and covers** [23, 22]: blank, lined, grid, dotted and Cornell pages; notebook covers.
+- [ ] **R1-4 Pages** [18, 19]: add, reorder and delete pages, thumbnail strip, bookmarks.
+- [ ] **R1-5 Editing ink** [5, 6, 9, 10]: lasso (move, resize, recolour, copy), scribble to erase, circle to select, shape tidy-up, ruler and straight lines.
+- [ ] **R1-6 Tidy handwriting** [3, 4]: straighten and space lines, and rewrap a paragraph when its width changes.
+- [ ] **R1-7 Stickers and tabs** [21]: built-in sticker set, coloured tabs.
+- [ ] **R1-8 Whiteboard** [59, 60, 61]: one endless page using the same engine, saved like any note, with templates.
+
+## R2 — Reading handwriting (on the device, $0)
+- [ ] **R2-1 Handwriting recognition** [8, 34]: ML Kit Digital Ink on Android and Apple Vision on iPhone and iPad. The recognised text syncs, so search works on every platform. Convert-to-text on a selection.
+- [ ] **R2-2 Handwriting spellcheck** [7].
+- [ ] **R2-3 Handwritten maths to typed equations** [14].
+
+## R3 — Files: PDFs, photos, slides (needs Cloudflare R2, free tier)
+- [ ] **R3-1 File storage**: attachments per `docs/data-model.md`, content-addressed, stored offline on the device, uploaded when online. Locked notes' files are encrypted on the device.
+- [ ] **R3-2 PDF import and annotation** [26, 27]: write, highlight, typed text and signatures on PDF pages.
+- [ ] **R3-3 Photos as pages** [28].
+- [ ] **R3-4 PowerPoint import** [29]: each slide becomes a page. Exact fidelity needs a converter we don't have for $0. The first version imports each slide's text and images; for an exact look, save as PDF first. To be confirmed in the plan.
+- [ ] **R3-5 Search inside PDFs and images** [35].
+- [ ] **R3-6 PDF to worksheet** [32]: mark answer areas on a PDF, with fillable fields on the page.
+
+## R4 — Audio
+- [ ] **R4-1 Record while writing; tap ink to replay that moment** [44, 45].
+- [ ] **R4-2 Player**: speed, skip silences, noise reduction [47], export audio [48].
+- [ ] **R4-3 Transcription** [46], search transcripts [36]: the phone's own speech recognition; on the web, Workers AI within its free allowance.
+
+## R5 — AI helpers (opt-in, capped at Cloudflare Workers AI's free allowance; locked notes never sent)
+- [ ] **R5-1 Ask your notes** [37].
+- [ ] **R5-2 Summarise a note or recording** [38].
+- [ ] **R5-3 Improve writing structure** [39].
+- [ ] **R5-4 Quiz and flashcards** [40].
+- [ ] **R5-5 Generate diagrams, mind maps, templates** [41]: output as editable ink or whiteboard shapes.
+- [ ] **R5-6 Action items to tasks** [43].
+
+## R6 — Meetings
+- [ ] **R6-1 Meeting note from the phone's calendar** [49].
+- [ ] **R6-2 Meeting summary and action items** [51], using R4-3 and R5.
+
+## R7 — Sharing, workspaces, classroom (changes the privacy model; needs the owner's OK on the plan)
+- [ ] **R7-1 Share a note by link** [53]: view, comment or edit.
+- [ ] **R7-2 Comments on notes and PDFs** [30].
+- [ ] **R7-3 Workspaces** [70]: separate spaces (work, personal) without signing out.
+- [ ] **R7-4 Classroom tools, without grading** [63]: class folders to hand out notes and worksheets; students' copies are their own.
