@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Personal",
+    "slug": "personal",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "scheme": "personal",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.muhammadbniu.personal",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.muhammadbniu.personal",
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

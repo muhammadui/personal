@@ -1,0 +1,32 @@
+diff --git a/src/IDBCursor.js b/src/IDBCursor.js
+index d94b338492547815013c7faa67867a3db363a399..a01eaabaea5bc7318a66764938168e54f25b178d 100644
+--- a/src/IDBCursor.js
++++ b/src/IDBCursor.js
+@@ -1339,6 +1339,10 @@ function collectAll (source, query, count, direction, mode) {
+                 return;
+             }
+             state.__key = k;
++            // PATCH (Personal): remember the primary key too. `__findBasic` continues a
++            //   non-unique index from the (key, primaryKey) pair; without it, getAll on an
++            //   index stopped after the first pack (100 rows) when many rows share one key.
++            state.__primaryKey = primKey;
+             switch (mode) {
+             case 'key':
+                 results.push(primKey);
+diff --git a/src/IDBTransaction.js b/src/IDBTransaction.js
+index 2fd2c11e4d0645c2120b001e0e80b2b5f01c0916..685f9129c7614ce2a0d1ef6a50f2e3d555a7f479 100644
+--- a/src/IDBTransaction.js
++++ b/src/IDBTransaction.js
+@@ -168,7 +168,11 @@ IDBTransaction.__createInstance = function (db, storeNames, mode, durability = '
+         me.__storeHandles = {};
+ 
+         // Kick off the transaction as soon as all synchronous code is done
+-        setTimeout(() => { me.__executeRequests(); }, 0);
++        // PATCH (Personal, React Native): a microtask instead of `setTimeout(0)`. React
++        //   Native runs zero-delay timers on the next frame (about 16 ms), which made every
++        //   transaction cost a frame. Requests queued later in the same promise chain are
++        //   still picked up by the existing keep-alive wait before the transaction commits.
++        queueMicrotask(() => { me.__executeRequests(); });
+     }
+     IDBTransaction.prototype = IDBTransactionAlias.prototype;
+ 
