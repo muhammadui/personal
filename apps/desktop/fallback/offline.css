@@ -1,0 +1,80 @@
+/* Values from docs/design/tokens.json (canvas, surface, line, ink, ink-muted, brand-blue). */
+:root {
+  --canvas: #f7f8fc;
+  --surface: #ffffff;
+  --line: #e4e6f0;
+  --ink: #12152b;
+  --ink-muted: #5b6078;
+  --brand-blue: #3640db;
+  --brand-blue-hover: #2a33b8;
+  --ink-on-brand: #ffffff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0b0e24;
+    --surface: #141838;
+    --line: #272d5c;
+    --ink: #f2f3fa;
+    --ink-muted: #a3a8c6;
+    --brand-blue: #4f58ec;
+    --brand-blue-hover: #6870f2;
+  }
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: grid;
+  place-items: center;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: "Plus Jakarta Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.card {
+  max-width: 420px;
+  margin: 16px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+p {
+  margin: 0 0 12px;
+}
+.meta {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+button {
+  margin-top: 4px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand-blue);
+  color: var(--ink-on-brand);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--brand-blue-hover);
+}
+button:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}

@@ -39,13 +39,14 @@ Neon's free plan gives 100 CU-hours a month and sleeps after 5 minutes idle. A p
 | --- | --- | --- | --- |
 | Web | `notes.muhammadbniu.com`, installable PWA (Chrome, Edge, Safari) | Full after first load | Web Push |
 | iPhone / Android | The PWA added to the home screen | Full | Web Push (iPhone: only when added to home screen, iOS 16.4+) |
-| Desktop (Tauri) | Deferred | — | — |
+| Desktop (macOS, Windows, Linux) | Tauri 2 shell `apps/desktop` whose window loads the live site (`desktop.md`) | Full after first sign-in (service worker in the platform webview) | Native notifications through the shell while it runs (tray) |
 
 ## Repo layout
 ```
 apps/
   app/          React + Vite + TanStack Router + Tailwind (PWA)
   api/          Cloudflare Worker: Hono API, Better Auth, UserHub Durable Object, migrations
+  desktop/      Tauri 2 shell (tray, quick-add shortcut, open at login, notifications); loads the live site
 packages/
   core/         Zod schemas, types, HLC, merge rules, sync protocol, recurrence, reminder IDs
   client/       Shared client data layer: Dexie store, outbox, sync engine, notes, search, adapters

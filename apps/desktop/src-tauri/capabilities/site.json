@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "site",
+  "description": "What the Personal site (a remote page) may call in the shell: show a notification and report that it loaded. Nothing else.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://notes.muhammadbniu.com/*"]
+  },
+  "permissions": ["allow-notify", "allow-page-ready"]
+}
