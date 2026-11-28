@@ -63,4 +63,11 @@ describe("upcomingAlerts (device timers)", () => {
     expect(upcomingAlerts([r], new Set(), now).map((a) => a.offsetMin)).toEqual([5, 10, 15])
     expect(upcomingAlerts([r], new Set([ids.reminderOccurrence(r.id, r.fire_at)]), now)).toEqual([])
   })
+
+  it("looks further ahead when given a longer horizon (the phone schedules 7 days)", () => {
+    const r = reminder({ fire_at: "2026-11-03T12:00:00.000Z", recurrence_rule: "FREQ=DAILY" })
+    expect(upcomingAlerts([r], new Set(), now)).toHaveLength(1)
+    const week = upcomingAlerts([r], new Set(), now, 7 * 24 * 60 * 60 * 1000)
+    expect(week.map((a) => a.at)).toEqual([3, 4, 5, 6, 7, 8, 9].map((d) => `2026-11-0${d}T12:00:00.000Z`))
+  })
 })

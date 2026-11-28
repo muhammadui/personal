@@ -17,7 +17,8 @@ Push works exactly like the owner's Chop app (`../chop/frontend`: `public/sw.js`
 - The alert times come from `occurrenceAlerts` in `packages/core/src/alerts.ts`, used by both the device scheduler and `UserHub`, so both channels send the same alerts.
 - Each alert has its own key and notification tag (`<occurrenceId>@<offset>`; the alert at the time keeps the occurrence id), so every alert makes a sound instead of silently replacing the last one.
 - Standalone reminders (`target_type: "standalone"`): a reminder of its own, with a title and optional details, made from quick add and listed on `/reminders`.
-- Phone offline (data off) and app closed: nothing can alert at that moment, because a web app on iPhone cannot schedule notifications on the device itself. The push service holds each alert and delivers it as soon as the phone is back online (up to 24 h). With the app open, the device's own timers alert even offline.
+- Web app, phone offline (data off) and app closed: nothing can alert at that moment, because a web app on iPhone cannot schedule notifications on the device itself. The push service holds each alert and delivers it as soon as the phone is back online (up to 24 h). With the app open, the device's own timers alert even offline.
+- Phone app (Android, iPhone): alerts are handed to the phone's own scheduler ahead of time, so they ring with data off, the app closed and the phone locked ("Phone app: local notifications" below).
 
 ## Rules
 - Occurrence ID: `uuidv5(reminderId + ":" + fireAtUtcISO)`. Devices and server compute it independently.
@@ -78,6 +79,28 @@ Android (FCM):
 5. Check that "Firebase Cloud Messaging API (V1)" is enabled under Project settings, then Cloud Messaging.
 
 To check: sign in on the phone, allow notifications, set a reminder two minutes ahead, close the app and lock the phone. Then follow `docs/push-field-test.md`.
+
+## Phone app: local notifications
+The phone app (`apps/mobile/src/reminders/`) hands upcoming alerts to the phone's own scheduler (expo-notifications), so they ring at the exact minute with no network, the app closed and the phone locked.
+
+- What is scheduled: `upcomingAlerts` from `@personal/client` with a 7-day horizon, soonest first, at most 60 (iPhone keeps at most 64 pending local notifications per app). Title and body are the same as Web Push and the native push (`alertBody`).
+- Identifier = alert key. Scheduling again replaces, so the planner (`planLocalAlerts`, pure and unit tested) only schedules what is new or changed, cancels what is no longer wanted and takes down notifications on screen whose occurrence is done or snoozed (or whose reminder was cancelled). A notification for a reminder the phone has not synced yet is left alone.
+- When: after every local change to `reminders` or `reminder_occurrences`, after every sync, when the app opens or goes to the background. Done on another device therefore clears the alerts here on the next sync.
+- Android: channel "Reminders" (`reminders`), importance max, the reminder vibration (200, 120, 200, 120, 200 ms, as `REMINDER_VIBRATION` on the web). Exact alarms: the app declares `USE_EXACT_ALARM` (granted at install on Android 13+; Google Play allows it for apps whose core function is reminders or calendars) and `SCHEDULE_EXACT_ALARM` (Android 12). If exact alarms are turned off, the app explains once and opens the system setting; if the user declines, reminders still fire, possibly a few minutes late. After a reboot or an app update, expo-notifications schedules the saved notifications again itself (its boot receiver); the app also reschedules on every start.
+- Buttons (category `reminder`): **Done** and **Snooze 10 min**. They work from the lock screen without unlocking or opening the app. Both call the shared `acknowledgeOccurrence` (one local write plus the outbox; Snooze makes a new reminder 10 minutes later, as everywhere else), then the occurrence's other alerts are cancelled and taken off the screen. With the app closed, Android runs them in a background task (`notification-events.ts`) that opens the account's store, writes, and tries one sync; offline, the outbox sends it on the next sync (when the app is next opened online; checked on the emulator). The phone has no "Snooze…" picker in the notification; tapping opens the app.
+- Tapping the notification opens the app and hands the reminder's link (`/reminders/<occurrenceId>?reminder=…&at=…`) to `takeOpenedReminder()` / `onReminderOpened()` for the reminder screen.
+- Permission: asked the first time there is an alert to schedule (never at first launch). If it is refused, alerts are still scheduled but the phone does not show them.
+- Sign-out: every scheduled and shown reminder notification is removed, after the push token is unregistered.
+
+### Native push on the phone
+- The app asks the OS for its push token (FCM on Android, APNs on iPhone) once notifications are allowed, sends it to `/api/push/native/register` with the session cookie, and sends it again whenever the OS hands out a new token. The token is kept in secure storage so sign-out can unregister it.
+- Android data-only pushes: expo-notifications shows them itself from the `title`, `message`, `channelId`, `categoryId` and `tag` data keys (the server sends all of them), so the Done and Snooze buttons are there and the identifier is the alert key; a push for an alert the phone already scheduled or showed replaces it instead of adding a second one. The background task then checks the local store: if this phone already marked the occurrence done, it takes the notification down.
+- Until the owner adds the files below, the token call fails on Android ("Default FirebaseApp is not initialized") and on iPhone builds without the push entitlement. The app logs one line (`[push] No FCM token on this build; local reminders only.`) and local reminders work as normal.
+
+### What the owner adds later for real push on phones
+- Android: create the Firebase project (see "Setting it up" above), download `google-services.json`, put it at `apps/mobile/google-services.json` and add `"googleServicesFile": "./google-services.json"` under `expo.android` in `apps/mobile/app.json`. Then rebuild the app. Set `FCM_SERVICE_ACCOUNT_JSON` on the Worker.
+- iPhone: with the paid Apple Developer account, the app's identifier needs the Push Notifications capability (Expo's build does this from the expo-notifications plugin, which adds the `aps-environment` entitlement). Set the `APNS_*` secrets on the Worker; `APNS_ENV=sandbox` for builds run from Xcode or `expo run:ios`.
+- Neither is needed for local reminders.
 
 ## Calendar link
 A private, one-way iCalendar feed the owner adds once to Google Calendar, Apple Calendar or Outlook (Settings → Calendar). The owner approved that reminder and task titles go to the calendar provider through this link.

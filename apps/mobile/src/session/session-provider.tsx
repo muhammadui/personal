@@ -15,7 +15,7 @@ import { phoneEngineOptions } from "../sync/phone-engine-options"
 /** React Native's WebSocket constructor, which also takes headers. */
 type NativeWebSocket = new (url: string, protocols: string | string[] | undefined, options: { headers: Record<string, string> }) => WebSocket
 
-const LAST_USER_KEY = "personal.user"
+export const LAST_USER_KEY = "personal.user"
 /** Saved by native push registration (N-B5). */
 export const PUSH_TOKEN_KEY = "personal.pushToken"
 

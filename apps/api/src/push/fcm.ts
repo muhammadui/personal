@@ -1,4 +1,4 @@
-import { NATIVE_NOTIFICATION_CATEGORY, type NativeReminderPush } from "@personal/core"
+import { NATIVE_NOTIFICATION_CATEGORY, NATIVE_NOTIFICATION_CHANNEL, type NativeReminderPush } from "@personal/core"
 import type { NativeSendResult } from "./apns"
 import { importRsaPrivateKey, signJwt, type TokenCache } from "./jwt"
 import { REMINDER_TTL_SECONDS } from "./send"
@@ -70,12 +70,14 @@ export async function fcmAccessToken(cfg: FcmConfig, cache: TokenCache, fetchImp
  * A data-only, high-priority message: Android wakes the app, which shows the notification itself
  * with the Done and Snooze buttons (category `reminder`) and `tag` = alert key, the same id as the
  * phone's own scheduled notification, so the alert shows once. FCM's collapse key is the alert key too.
+ * `message` (the body again) and `channelId` are the keys expo-notifications reads when it shows a
+ * data message itself while the app is in the background or closed.
  */
 export function fcmMessage(registrationToken: string, push: NativeReminderPush) {
   return {
     message: {
       token: registrationToken,
-      data: { ...push, categoryId: NATIVE_NOTIFICATION_CATEGORY, tag: push.alertKey },
+      data: { ...push, message: push.body, categoryId: NATIVE_NOTIFICATION_CATEGORY, channelId: NATIVE_NOTIFICATION_CHANNEL, tag: push.alertKey },
       android: { priority: "HIGH", ttl: `${REMINDER_TTL_SECONDS}s`, collapse_key: push.alertKey },
     },
   }
