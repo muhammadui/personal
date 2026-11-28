@@ -35,7 +35,8 @@ export default defineConfig({
   ],
   server: {
     proxy: {
-      "/api": { target: "http://localhost:8787", changeOrigin: false, ws: true },
+      // API_PROXY_TARGET lets a second local stack run beside the usual one (another port).
+      "/api": { target: process.env.API_PROXY_TARGET ?? "http://localhost:8787", changeOrigin: false, ws: true },
     },
   },
   build: { target: "es2022", sourcemap: true },
