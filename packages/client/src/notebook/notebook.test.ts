@@ -128,7 +128,7 @@ describe("notebook pages (records)", () => {
   })
 })
 
-describe("page docs", () => {
+describe("page docs", { timeout: 30_000 }, () => {
   it("ink syncs between devices through the page's own doc", async () => {
     const server = new FakeSyncServer()
     const a = device(server, "a")

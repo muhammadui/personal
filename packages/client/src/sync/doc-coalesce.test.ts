@@ -55,7 +55,9 @@ describe("doc outbox coalescing", () => {
     for (let i = 0; i < 30; i++) a.doc.getText("t").insert(i, String.fromCharCode(97 + (i % 26)))
     b.doc.getText("t").insert(0, "x")
     b.doc.getText("t").insert(1, "y")
-    await flush()
+    // Edits are saved one after another; wait for all of them rather than a fixed delay.
+    await a.saved()
+    await b.saved()
     expect(await laptop.db.doc_outbox.where("note_id").equals(noteId).count()).toBe(30)
 
     await laptop.engine.syncNow()

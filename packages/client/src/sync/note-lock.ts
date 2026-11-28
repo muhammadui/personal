@@ -16,6 +16,9 @@ export const MAX_PIN_LENGTH = 8
  */
 const unlocked = new Map<string, CryptoKey>()
 export const unlockedKey = (noteId: string) => unlocked.get(noteId)
+/** Keep a key for this session (used by notebook locks, which share this map). */
+export const rememberUnlockedKey = (noteId: string, key: CryptoKey) => void unlocked.set(noteId, key)
+export const forgetUnlockedKey = (noteId: string) => void unlocked.delete(noteId)
 export const forgetUnlockedKeys = () => unlocked.clear()
 export function forgetUnlockedKeysWhenHidden(env: Pick<Environment, "onBackground">): Unsubscribe {
   return env.onBackground(forgetUnlockedKeys)
@@ -51,6 +54,8 @@ async function replaceWithSnapshot(store: Store, noteId: string, snapshot: Uint8
 
 export async function lockNote(store: Store, note: Stored<"notes">, pin: string): Promise<CryptoKey> {
   if (note.locked) throw new Error("Note is already locked")
+  // Notebooks lock every page doc with the notebook key: see lockNotebook (notebook/lock.ts).
+  if (note.kind === "notebook" || note.kind === "whiteboard") throw new Error("Use lockNotebook for notebooks")
   if (pin.length < MIN_PIN_LENGTH || pin.length > MAX_PIN_LENGTH) throw new Error(`Use ${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits`)
   const salt = newSalt()
   const key = await deriveNoteKey(pin, salt)
@@ -79,6 +84,7 @@ export async function unlockNote(note: Stored<"notes">, pin: string): Promise<Cr
 }
 
 export async function removeLock(store: Store, note: Stored<"notes">, key: CryptoKey): Promise<void> {
+  if (note.kind === "notebook" || note.kind === "whiteboard") throw new Error("Use removeNotebookLock for notebooks")
   const state = await readState(store, note.id, key)
   await replaceWithSnapshot(store, note.id, state)
   const doc = new Y.Doc()

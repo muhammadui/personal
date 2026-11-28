@@ -1,3 +1,6 @@
 export * from "./notebook"
 export * from "./page-doc"
 export * from "./compact"
+export * from "./lock"
+export * from "./versions"
+export * from "./search-text"
