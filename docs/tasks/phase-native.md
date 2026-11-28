@@ -72,7 +72,7 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
   - `docs/RELEASING.md` explains it in plain English.
 
 ## Track D — server support for native apps (`apps/api`)
-- [ ] **N-D1 Native sign-in:** Better Auth works for the native apps (no browser cookies). Same accounts, same rate limits, same allowlist.
+- [x] **N-D1 Native sign-in:** Better Auth works for the native apps (no browser cookies). Same accounts, same rate limits, same allowlist.
 - [ ] **N-D2 Native push:**
   - devices register an APNs or FCM token;
   - `UserHub` sends reminder alerts to native tokens beside Web Push, de-duplicated by alert key;

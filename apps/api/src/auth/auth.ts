@@ -1,4 +1,5 @@
 import { ids, newId, serializeHlc, type Mutation } from "@personal/core"
+import { expo } from "@better-auth/expo"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { APIError } from "better-auth/api"
@@ -79,6 +80,13 @@ export async function userIdFromCookieCache(headers: Headers, secret: string, ap
   return typeof id === "string" && id.length > 0 ? id : null
 }
 
+/**
+ * Origin the phone app sends (`expo-origin` header, from its `personal://` scheme). The Expo
+ * plugin copies it into `origin` when a request has none, so Better Auth's origin check works
+ * for the native app exactly as it does for the web app (docs/auth.md "Native apps").
+ */
+export const NATIVE_APP_ORIGIN = "personal://"
+
 export function createAuth(db: Db, email: EmailSender, config: AuthConfig) {
   const allowed = new Set(config.allowedEmails)
   return betterAuth({
@@ -86,9 +94,15 @@ export function createAuth(db: Db, email: EmailSender, config: AuthConfig) {
     baseURL: config.appUrl,
     basePath: "/api/auth",
     secret: config.secret,
-    trustedOrigins: [config.appUrl, ...(config.trustedOrigins ?? [])],
+    trustedOrigins: [config.appUrl, NATIVE_APP_ORIGIN, ...(config.trustedOrigins ?? [])],
+    // Added by the Expo plugin for social sign-in, which this server does not offer. Left on, it
+    // would redirect to any https URL that carries a `state` parameter.
+    disabledPaths: ["/expo-authorization-proxy"],
     database: drizzleAdapter(db.db, { provider: "pg", schema: authSchema }),
     advanced: {
+      // The production default, set explicitly: Better Auth otherwise skips origin and CSRF
+      // checks when it detects a test run, and the API tests must check what production does.
+      disableOriginCheck: false,
       database: { generateId: () => newId() },
       // Same-origin app: Lax keeps the cookie on top-level navigations and all API calls.
       defaultCookieAttributes: { sameSite: "lax" },
@@ -138,6 +152,10 @@ export function createAuth(db: Db, email: EmailSender, config: AuthConfig) {
       },
     },
     plugins: [
+      // Native apps have no browser cookie jar. The app keeps the session cookies in the phone's
+      // secure storage and sends them in the Cookie header, so every server path (including the
+      // cookie-cache shortcut in app.ts) treats it like the web app.
+      expo(),
       emailOTP({
         otpLength: 6,
         expiresIn: 10 * 60,

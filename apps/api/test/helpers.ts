@@ -73,6 +73,18 @@ export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: b
     return app.request(`${APP_URL}${path}`, { ...init, headers })
   }
 
+  /**
+   * A request as the phone app makes it (Better Auth Expo client): no browser Origin header,
+   * the app scheme in `expo-origin`, and the stored session cookies sent by hand.
+   */
+  async function nativeRequest(path: string, init: RequestInit & { cookie?: string; expoOrigin?: string | null } = {}) {
+    const headers = new Headers(init.headers)
+    if (init.cookie) headers.set("cookie", init.cookie)
+    if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json")
+    if (init.expoOrigin !== null) headers.set("expo-origin", init.expoOrigin ?? "personal://")
+    return app.request(`${APP_URL}${path}`, { ...init, headers })
+  }
+
   /** Sign up (email must be allowlisted) and return the session cookie. */
   async function signUp(email: string, password = "correct horse battery") {
     const res = await request("/api/auth/sign-up/email", {
@@ -90,7 +102,7 @@ export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: b
     return { res, cookie: cookieFrom(res) }
   }
 
-  return { app, db, auth, emails, hub, deferred, request, signUp, signIn, close: () => db.sql.end() }
+  return { app, db, auth, emails, hub, deferred, request, nativeRequest, signUp, signIn, close: () => db.sql.end() }
 }
 
 export function cookieFrom(res: Response): string {
