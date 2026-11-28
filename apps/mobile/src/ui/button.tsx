@@ -1,46 +1,55 @@
-import { ActivityIndicator, Pressable, Text, type StyleProp, type ViewStyle } from "react-native"
+import type { ReactNode } from "react"
+import { ActivityIndicator, Text, type StyleProp, type ViewStyle } from "react-native"
 import { useTheme } from "../theme/use-theme"
+import { PressScale } from "./press-scale"
 
 type Props = {
   label: string
   onPress: () => void
   variant?: "primary" | "secondary" | "ghost"
-  /** md 40, lg 48, xl 52 (components.md). */
-  size?: "md" | "lg" | "xl"
+  /** sm 32, md 40, lg 48, xl 52 (components.md). */
+  size?: "sm" | "md" | "lg" | "xl"
+  /** "danger" paints a ghost button's label red (Delete, Sign out). */
+  tone?: "default" | "danger"
+  /** A lucide icon shown before the label, drawn in the label's colour. */
+  icon?: (color: string) => ReactNode
   busy?: boolean
   disabled?: boolean
   style?: StyleProp<ViewStyle>
   testID?: string
+  accessibilityLabel?: string
 }
 
-const HEIGHT = { md: 40, lg: 48, xl: 52 } as const
+const HEIGHT = { sm: 32, md: 40, lg: 48, xl: 52 } as const
+const PAD = { sm: 12, md: 16, lg: 20, xl: 24 } as const
 
-/** `.btn` from the design kit. One primary per screen. Disabled is 40% opacity. */
-export function Button({ label, onPress, variant = "primary", size = "md", busy = false, disabled = false, style, testID }: Props) {
+/** `.btn` from the design kit. One primary per screen. Disabled is 40% opacity. Press scales to 0.97. */
+export function Button({ label, onPress, variant = "primary", size = "md", tone = "default", icon, busy = false, disabled = false, style, testID, accessibilityLabel }: Props) {
   const t = useTheme()
   const off = disabled || busy
-  const colors = {
+  const c = {
     primary: { bg: t.color.brandBlue, pressed: t.color.brandBlueHover, ink: t.color.inkOnBrand, border: t.color.brandBlue },
-    secondary: { bg: t.color.surface, pressed: t.color.surfaceSunken, ink: t.color.ink, border: t.color.line },
+    secondary: { bg: t.color.surface, pressed: t.color.surfaceSunken, ink: t.color.ink, border: t.color.lineControl },
     ghost: { bg: "transparent", pressed: t.color.surfaceSunken, ink: t.color.textAccent, border: "transparent" },
   }[variant]
+  const ink = tone === "danger" ? t.color.danger : c.ink
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [
+      hitSlop={size === "sm" ? 6 : 0}
+      style={[
         {
           height: HEIGHT[size],
-          minHeight: 44,
-          paddingHorizontal: size === "xl" ? t.spacing.s6 : size === "lg" ? t.spacing.s5 : t.spacing.s4,
+          paddingHorizontal: PAD[size],
           borderRadius: t.radius.md,
           borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: pressed ? colors.pressed : colors.bg,
+          borderColor: c.border,
+          backgroundColor: c.bg,
           alignItems: "center",
           justifyContent: "center",
           flexDirection: "row",
@@ -49,9 +58,12 @@ export function Button({ label, onPress, variant = "primary", size = "md", busy 
         },
         style,
       ]}
+      pressedStyle={{ backgroundColor: c.pressed }}
     >
-      {busy ? <ActivityIndicator size="small" color={colors.ink} /> : null}
-      <Text style={[t.type.bodyStrong, { color: colors.ink, fontSize: size === "md" ? 14 : 15 }]}>{label}</Text>
-    </Pressable>
+      {busy ? <ActivityIndicator size="small" color={ink} /> : icon?.(ink)}
+      <Text numberOfLines={1} style={[t.type.bodyStrong, { color: ink, fontSize: size === "sm" ? 13 : size === "md" ? 14 : 15, lineHeight: 18 }]}>
+        {label}
+      </Text>
+    </PressScale>
   )
 }
