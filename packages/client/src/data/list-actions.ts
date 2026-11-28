@@ -1,3 +1,4 @@
+import { DELETED_TOGETHER_MS } from "./folders"
 import type { Store } from "./store"
 
 /** Delete a list and its tasks (both go to Trash). */
@@ -15,6 +16,6 @@ export async function restoreList(store: Store, listId: string): Promise<void> {
   if (deletedAt === null) return
   const tasks = await store.db.tasks.where("list_id").equals(listId).toArray()
   for (const t of tasks) {
-    if (t.deleted_at && Math.abs(new Date(t.deleted_at).getTime() - deletedAt) < 10_000) await store.restore("tasks", t.id)
+    if (t.deleted_at && Math.abs(new Date(t.deleted_at).getTime() - deletedAt) < DELETED_TOGETHER_MS) await store.restore("tasks", t.id)
   }
 }

@@ -79,12 +79,13 @@ export async function notesList(db: PersonalDb) {
 }
 
 export async function trash(db: PersonalDb) {
-  const [tasks, notes, lists] = await Promise.all([
+  const [tasks, notes, lists, folders] = await Promise.all([
     db.tasks.filter((t) => Boolean(t.deleted_at)).toArray(),
     db.notes.filter((n) => Boolean(n.deleted_at)).toArray(),
     db.lists.filter((l) => Boolean(l.deleted_at)).toArray(),
+    db.folders.filter((f) => Boolean(f.deleted_at)).toArray(),
   ])
-  return { tasks, notes, lists }
+  return { tasks, notes, lists, folders }
 }
 
 export async function activeReminderFor(db: PersonalDb, targetId: string) {
