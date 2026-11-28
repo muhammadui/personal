@@ -251,6 +251,50 @@ describe("doc updates", () => {
   })
 })
 
+describe("doc updates in bulk", () => {
+  it("a batch of 50 doc updates applies once and a retry applies none", async () => {
+    const { cookie } = await account(14)
+    const noteIds = [newId(), newId()]
+    const batch = Array.from({ length: 50 }, (_, i) => ({
+      id: newId(),
+      noteId: noteIds[i % 2]!,
+      update: bytesToBase64(new Uint8Array(randomBytes(1 + (i * 37) % 500))),
+    }))
+    const first = await push(cookie, [], batch)
+    expect(first.status).toBe(200)
+    expect(first.body.applied).toEqual(batch.map((d) => d.id))
+    const retry = await push(cookie, [], batch)
+    expect(retry.body.applied).toEqual([])
+    expect(retry.body.duplicates).toEqual(batch.map((d) => d.id))
+    expect(retry.body.serverVersion).toBe(first.body.serverVersion)
+
+    const { docs } = await pullAll(cookie)
+    expect(docs.map((d) => d.id)).toEqual(batch.map((d) => d.id))
+    expect(docs.map((d) => d.update)).toEqual(batch.map((d) => d.update))
+    expect(docs.map((d) => d.noteId)).toEqual(batch.map((d) => d.noteId))
+    const versions = docs.map((d) => d.serverVersion)
+    expect(versions.at(-1)).toBe(first.body.serverVersion)
+    expect(versions).toEqual(Array.from({ length: 50 }, (_, i) => first.body.serverVersion - 49 + i))
+  })
+
+  it("a snapshot in a batch replaces the earlier rows it covers, including ones from the same batch", async () => {
+    const { cookie } = await account(15)
+    const noteId = newId()
+    const other = newId()
+    const old = { id: newId(), noteId, update: bytesToBase64(new Uint8Array([1])) }
+    const base = (await push(cookie, [], [old])).body.serverVersion
+    const sameBatch = { id: newId(), noteId, update: bytesToBase64(new Uint8Array([2])) }
+    const otherNote = { id: newId(), noteId: other, update: bytesToBase64(new Uint8Array([3])) }
+    // Covers `old` (base) and `sameBatch` (base + 1); not `otherNote`, nor the row after it.
+    const snapshot = { id: newId(), noteId, update: bytesToBase64(new Uint8Array([9])), compactsUpTo: base + 5 }
+    const after = { id: newId(), noteId, update: bytesToBase64(new Uint8Array([4])) }
+    const res = await push(cookie, [], [sameBatch, otherNote, snapshot, after])
+    expect(res.body.applied).toHaveLength(4)
+    const { docs } = await pullAll(cookie)
+    expect(docs.map((d) => d.id)).toEqual([otherNote.id, snapshot.id, after.id])
+  })
+})
+
 describe("row-level security", () => {
   let userA: string
   let userB: string

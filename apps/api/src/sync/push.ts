@@ -1,5 +1,4 @@
 import {
-  base64ToBytes,
   checkMutation,
   docUpdateSchema,
   MAX_DRIFT_MS,
@@ -132,20 +131,45 @@ export async function applyPush(sql: Sql, userId: string, raw: unknown, now = Da
     }
 
     const changedNoteIds = new Set<string>()
+    const freshDocs: { doc: DocUpdate; version: number }[] = []
     for (const d of docs) {
       if (seen.has(d.id)) {
         duplicates.push(d.id)
         continue
       }
       seen.add(d.id)
-      if (d.compactsUpTo !== undefined) {
-        await tx`DELETE FROM doc_updates WHERE user_id = ${userId} AND note_id = ${d.noteId} AND server_version <= ${d.compactsUpTo}`
-      }
-      await tx`
-        INSERT INTO doc_updates (user_id, id, note_id, data, server_version)
-        VALUES (${userId}, ${d.id}, ${d.noteId}, ${Buffer.from(base64ToBytes(d.update))}, ${++version})`
+      freshDocs.push({ doc: d, version: ++version })
       applied.push(d.id)
       changedNoteIds.add(d.noteId)
+    }
+    if (freshDocs.length > 0) {
+      // One multi-row insert; Postgres decodes the base64, so the Worker never builds Buffers.
+      // Ids, note ids, base64 and numbers never contain commas.
+      const col = (f: (x: { doc: DocUpdate; version: number }) => string | number) => freshDocs.map(f).join(",")
+      await tx`
+        INSERT INTO doc_updates (user_id, id, note_id, data, server_version)
+        SELECT ${userId}, x.id, x.note_id, decode(x.update, 'base64'), x.v
+        FROM unnest(
+          string_to_array(${col((x) => x.doc.id)}, ',')::uuid[],
+          string_to_array(${col((x) => x.doc.noteId)}, ',')::uuid[],
+          string_to_array(${col((x) => x.doc.update)}, ',')::text[],
+          string_to_array(${col((x) => x.version)}, ',')::bigint[]
+        ) AS x(id, note_id, update, v)`
+      // A snapshot replaces every update of its note with server_version <= compactsUpTo that came
+      // before it, including earlier rows of this batch (the same result as applying the batch
+      // row by row). Run after the insert, in one statement for all snapshots in the batch.
+      const snapshots = freshDocs.filter((x) => x.doc.compactsUpTo !== undefined)
+      if (snapshots.length > 0) {
+        await tx`
+          DELETE FROM doc_updates AS d
+          USING unnest(
+            string_to_array(${snapshots.map((x) => x.doc.noteId).join(",")}, ',')::uuid[],
+            string_to_array(${snapshots.map((x) => x.doc.compactsUpTo).join(",")}, ',')::bigint[],
+            string_to_array(${snapshots.map((x) => x.version).join(",")}, ',')::bigint[]
+          ) AS c(note_id, up_to, own_version)
+          WHERE d.user_id = ${userId} AND d.note_id = c.note_id
+            AND d.server_version <= c.up_to AND d.server_version < c.own_version`
+      }
     }
 
     const loggedIds = applied

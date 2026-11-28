@@ -55,7 +55,7 @@ type DocUpdate = {
    - rejects an upsert that would create a record failing its full schema (`record_missing`) and any invalid mutation (`invalid`);
    - gives every changed row the next `server_version`;
    - records the mutation IDs;
-   - stores doc updates (deleting the rows a snapshot compacts).
+   - stores doc updates in one multi-row insert, with Postgres decoding the base64 (`decode(…, 'base64')`), then deletes the rows a snapshot compacts: rows of its note with `server_version <= compactsUpTo` that came before it, including earlier rows of the same batch. The result is the same as applying the batch row by row.
 4. The server tells the user's `UserHub`, which pokes the user's other connected devices over WebSocket and updates its reminder schedule.
 5. Each device calls `GET /api/sync/pull?since=<cursor>` and applies returned rows with the same per-field HLC rule (`mergeRemote`), then advances its cursor. Rows from its own device are applied too (harmless; they converge).
 6. Doc updates come back in the same pull feed and are applied to the local log and any open editor.
