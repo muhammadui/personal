@@ -314,3 +314,41 @@ select.input{appearance:auto;padding-right:10px}
 .install-tile{height:36px;border-radius:var(--radius-md);background:var(--ink-on-brand);opacity:.14}
 .install-tile.is-dim{opacity:.08}
 .splash-dot{width:6px;height:6px;border-radius:var(--radius-xs);background:var(--brand-lavender)}
+/* A note shown read-only (PDF export, presentation): the editor's prose styles without the editor */
+.note-doc{font:400 17px/28px var(--font-sans);color:var(--ink-secondary)}
+.note-doc :is(p,ul,ol,pre,blockquote,h1,h2,h3,h4,h5,h6){margin:0}
+.note-doc>*+*,.note-doc blockquote>*+*{margin-top:12px}
+.note-doc li>*+*{margin-top:4px}
+.note-doc h1{font-size:24px;line-height:30px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.note-doc h2{font-size:20px;line-height:26px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.note-doc :is(h3,h4,h5,h6){font-size:18px;line-height:24px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.note-doc>*+h1{margin-top:24px}.note-doc>*+h2{margin-top:20px}.note-doc>*+:is(h3,h4,h5,h6){margin-top:16px}
+.note-doc strong{font-weight:700;color:var(--ink)}
+.note-doc ul{list-style:disc;padding-left:24px}
+.note-doc ol{list-style:decimal;padding-left:24px}
+.note-doc ul[data-type="taskList"]{list-style:none;padding-left:0}
+.note-doc li[data-type="taskItem"]{display:flex;gap:12px;align-items:flex-start}
+.note-doc-check{flex:none;width:20px;height:20px;margin-top:4px;border-radius:var(--radius-sm);border:1.5px solid var(--line-control);background:var(--surface) center/14px no-repeat}
+.note-doc li[data-checked="true"]>.note-doc-check{background-color:var(--brand-blue);border-color:var(--brand-blue);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.note-doc li[data-type="taskItem"]>div{flex:1;min-width:0;font-weight:500}
+.note-doc li[data-checked="true"]>div{color:var(--ink-faint);text-decoration:line-through}
+.note-doc pre{background:var(--surface-sunken);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px;font:400 14px/22px var(--font-mono);color:var(--ink);overflow-x:auto}
+.note-doc code{font-family:var(--font-mono);font-size:14px;background:var(--surface-sunken);border-radius:var(--radius-xs);padding:0 4px}
+.note-doc pre code{background:none;padding:0}
+.note-doc blockquote{border-left:2px solid var(--line-control);padding-left:12px;color:var(--ink-muted)}
+.note-doc hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+.note-doc a{color:var(--text-accent)}
+/* Export as PDF: only the note prints, dark on white (the page switches to the light theme meanwhile) */
+.print-root{display:none}
+.note-print-meta{margin:4px 0 24px}
+@media print{
+  @page{margin:16mm 18mm}
+  body.is-printing{background:var(--surface)}
+  body.is-printing>:not(.print-root){display:none!important}
+  body.is-printing>.print-root{display:block}
+  .print-root .note-doc :is(h1,h2,h3,h4,h5,h6){break-after:avoid;page-break-after:avoid}
+  .print-root .note-doc :is(li,pre,blockquote){break-inside:avoid;page-break-inside:avoid}
+  .print-root .note-doc pre{overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}
+  .print-root .note-doc :is(pre,code,.note-doc-check){-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-root .note-doc a{color:var(--ink);text-decoration:underline}
+}

@@ -1,11 +1,11 @@
 import { Button, Card, Dialog, EmptyState, IconButton, SectionLabel, SyncStatus } from "@personal/ui"
 import { useNavigate, useParams } from "@tanstack/react-router"
 import { Bell, ChevronLeft, FileText, Lock, MoreHorizontal, Pin, PinOff } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { activeReminderFor, cancelReminder, lockNote, removeLock, setReminder, unlockedKey, type Stored } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
-import { dueLabel, editedLabel } from "../ui/format"
+import { dueLabel, editedLabel, editedOnLabel } from "../ui/format"
 import { useNow } from "../ui/hooks/use-now"
 import { useTimeZone } from "../ui/hooks/use-time-zone"
 import { LockSheet } from "../ui/notes/lock-sheet"
@@ -13,6 +13,7 @@ import { LockedNote } from "../ui/notes/locked-note"
 import type { NoteApi } from "../ui/notes/note-body"
 import { NoteActionsSheet } from "../ui/notes/note-actions-sheet"
 import { NoteEditor } from "../ui/notes/note-editor"
+import { useNotePrint } from "../ui/notes/note-print"
 import { VersionHistory } from "../ui/notes/version-history"
 import { DueSheet } from "../ui/reminders/due-sheet"
 import { emitUi } from "../ui/shell/events"
@@ -42,6 +43,7 @@ export function NotePage() {
   const [key, setKey] = useState<CryptoKey | undefined>(() => unlockedKey(noteId))
   /** True while the lock is being added or removed; the editor is unmounted meanwhile. */
   const [changingLock, setChangingLock] = useState(false)
+  const printer = useNotePrint(useCallback((message: string) => showToast({ message }), [showToast]))
   const note = useLiveQuery<Stored<"notes"> | null | undefined>(async () => (await store.db.notes.get(noteId)) ?? null, [store, noteId], undefined)
   const reminder = useLiveQuery(() => activeReminderFor(store.db, noteId), [store, noteId], undefined)
 
@@ -215,7 +217,12 @@ export function NotePage() {
           setMenu(false)
           setConfirming(true)
         }}
+        onPdf={(doc) => {
+          setMenu(false)
+          void printer.print({ title: note.title, edited: editedOnLabel(note.updated_at, timeZone), doc })
+        }}
       />
+      {printer.element}
       <LockSheet open={locking} onClose={() => setLocking(false)} onLock={lock} />
       <VersionHistory open={history} onClose={() => setHistory(false)} store={store} noteId={note.id} title={note.title} doc={api?.doc ?? null} timeZone={timeZone} />
       <Dialog

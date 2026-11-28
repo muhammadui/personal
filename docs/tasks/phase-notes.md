@@ -26,6 +26,7 @@ Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds an
 - [ ] **R0-1 Folders and tags on screen** [17, 62]: create, rename and nest folders, tag notes and tasks, filter by folder or tag. Done when: they sync and survive offline edits on two devices.
 - [ ] **R0-2 Tables and images in typed notes** [31]. Images need file storage (R3-1). Done when: tables merge between two offline devices.
 - [ ] **R0-3 Export to PDF** [71, 72]: typed notes now, and handwriting once R1 lands.
+  - Typed notes: done 28 Nov 2026. Note actions → PDF opens the system print dialog with a print-only copy of the note (Save as PDF). Leave the box open until handwriting can be exported (R1).
 - [ ] **R0-4 Daily backup** [57]: a nightly export the owner can restore. Done when: a restore drill on a test database works.
 - [ ] **R0-5 Calendar link** [58]: a private one-way link for Google, Apple and Outlook calendars.
 - [ ] **R0-6 Quick note** [20]: one tap opens a blank note. Phone widget and shortcut, plus desktop shortcut.

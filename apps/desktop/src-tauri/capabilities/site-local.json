@@ -6,5 +6,5 @@
   "remote": {
     "urls": ["http://localhost:4173/*"]
   },
-  "permissions": ["allow-notify", "allow-page-ready"]
+  "permissions": ["allow-notify", "allow-page-ready", "core:webview:allow-print"]
 }

@@ -10,6 +10,7 @@ import {
   isOverdue,
   relativeTime,
   editedLabel,
+  editedOnLabel,
   snippet,
   summariseUserAgent,
   timeLabel,
@@ -85,6 +86,13 @@ describe("editedLabel", () => {
     expect(editedLabel("2026-11-03T08:59:50Z", now, LAGOS)).toBe("Edited just now")
     expect(editedLabel("2026-11-03T08:00:00Z", now, LAGOS)).toBe("Edited 1 h ago")
     expect(editedLabel("2026-11-02T12:00:00Z", now, LAGOS)).toBe("Edited yesterday")
+  })
+})
+
+describe("editedOnLabel", () => {
+  it("gives the full date and time in the user's time zone", () => {
+    expect(editedOnLabel("2026-11-03T15:00:00Z", LAGOS)).toBe("Edited Tuesday, 3 November 2026 at 4:00 pm")
+    expect(editedOnLabel("2027-01-01T03:30:00Z", NY)).toBe("Edited Thursday, 31 December 2026 at 10:30 pm")
   })
 })
 

@@ -94,6 +94,12 @@ export function editedLabel(iso: string, now: Date, timeZone: string): string {
   return `Edited ${rel === "Just now" || rel === "Yesterday" ? rel.toLowerCase() : rel}`
 }
 
+/** "Edited Saturday, 28 November 2026 at 4:00 pm", for printed notes (an absolute date ages well on paper). */
+export function editedOnLabel(iso: string, timeZone: string): string {
+  const d = new Date(iso)
+  return `Edited ${longDateLabel(d, timeZone)} ${utcToZoned(d, timeZone).year} at ${timeLabel(iso, timeZone)}`
+}
+
 /** Split an instant into values for <input type="date"> and <input type="time">. */
 export function toInputValues(iso: string, timeZone: string): { date: string; time: string } {
   const z = utcToZoned(new Date(iso), timeZone)

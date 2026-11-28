@@ -23,7 +23,8 @@ What option 2 would need in `apps/api`: CORS with credentials for `tauri://local
 - **Bridge.** Before the site's own scripts run, the shell defines `window.personalDesktop` (`site::bridge_script`):
   - `personalDesktop.notify({ title, body?, tag?, url? })` returns a Promise and shows a native notification.
   - `personalDesktop.platform` is `"macos"`, `"windows"` or `"linux"`. `personalDesktop.version` is the shell version.
-  The site may call only `notify` and `page_ready`. Plugin commands are refused (checked: calling `plugin:notification|notify` from the site gets "not allowed").
+  The site may call only `notify`, `page_ready` and Tauri's `print` (`core:webview:allow-print`). Other plugin commands are refused (checked: calling `plugin:notification|notify` from the site gets "not allowed").
+- **Printing (Export as PDF).** On macOS, WKWebView does nothing on `window.print()` by itself, so Tauri replaces `window.print` with a call to the shell, which opens the system print dialog (with Save as PDF). That call needs `core:webview:allow-print` in `capabilities/site.json`. Shell versions before this permission refuse it, and the web app then says to update the desktop app. On Windows and Linux `window.print()` works in the webview directly.
 - **Offline page.** If the site has not loaded within 20 seconds (no network and nothing cached), the window shows `fallback/index.html`: "Can't reach Personal". It retries when the computer comes back online, every 30 seconds, and when you press Try again. Once the site has been opened, the service worker serves it offline and this page does not appear.
 - **Tray.** Open Personal, Quick add, Open at login (a checkbox, off by default), Quit Personal. On macOS a click on the tray icon opens the menu. On Windows and Linux a click opens the window.
 - **Close.** Closing the window hides it. The app keeps running in the tray, so the page's reminder timers keep firing. Quit from the tray (or Cmd+Q on macOS).

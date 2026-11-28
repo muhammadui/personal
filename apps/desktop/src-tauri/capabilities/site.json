@@ -1,10 +1,10 @@
 {
   "$schema": "../gen/schemas/remote-schema.json",
   "identifier": "site",
-  "description": "What the Personal site (a remote page) may call in the shell: show a notification and report that it loaded. Nothing else.",
+  "description": "What the Personal site (a remote page) may call in the shell: show a notification, report that it loaded, and open the print dialog (window.print() on macOS goes through the shell). Nothing else.",
   "windows": ["main"],
   "remote": {
     "urls": ["https://notes.muhammadbniu.com/*"]
   },
-  "permissions": ["allow-notify", "allow-page-ready"]
+  "permissions": ["allow-notify", "allow-page-ready", "core:webview:allow-print"]
 }
