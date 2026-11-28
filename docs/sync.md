@@ -4,7 +4,7 @@ The local database is the source of truth for the UI. The server is a relay and 
 
 ## Local store
 - Records (folders, notes, tasks, lists, reminders, tags, settings, notifications, …): IndexedDB via Dexie, typed tables. One database per signed-in user, named `personal-<userId>`.
-- Note bodies: one Yjs document per note, plus one per notebook page (doc id = `note_pages.id`; a notebook's own doc stays empty, see docs/plans/notebooks-data-model.md). Every Yjs update is stored in the Dexie table `doc_updates` (the device's own log) in the same transaction as its outbox entry. Opening a note replays its log; the log is compacted into one update now and then.
+- Note bodies: one Yjs document per note, plus one per notebook page (doc id = `note_pages.id`; a notebook's own doc stays empty, see docs/plans/notebooks-data-model.md). Every Yjs update is stored in the Dexie table `doc_updates` (the device's own log) in the same transaction as its outbox entry. Opening a note replays its log; the log is compacted into one update now and then (a notebook page is compacted by loading the doc and encoding its state, so erased strokes are garbage-collected; `Y.mergeUpdates` would keep them).
 - Search: MiniSearch index over note plain text, task titles and tags; rebuilt on start, updated on every save.
 - Outbox: Dexie tables `outbox` (record mutations) and `doc_outbox` (Yjs updates), device only.
 - Attachments (phase 2): OPFS, keyed by SHA-256 content hash.
@@ -68,7 +68,7 @@ POST /api/sync/push
         "rejected": [{ "id": string, "code": string, "message": string }],
         "serverVersion": number }
 ```
-- Coalescing: before pushing, the engine merges pending plaintext `doc_outbox` rows per note with `Y.mergeUpdates` under a fresh id (inputs up to 512 KB per merged row), in one Dexie transaction that also replaces those rows in the local log `doc_updates`. Typing offline then sends one doc update per note instead of one per keystroke. Not merged: any note with an encrypted row pending (merging needs the note key, which the engine never holds, and plaintext must never move after a lock snapshot), snapshot rows (`compactsUpTo`) and the rows queued before them. If a push's response was lost, the merged row repeats updates the server already has; Yjs applies them once, so this is harmless.
+- Coalescing: before pushing, the engine merges pending plaintext `doc_outbox` rows per doc (a note or a notebook page) with `Y.mergeUpdates` under a fresh id (inputs up to 512 KB per merged row), in one Dexie transaction that also replaces those rows in the local log `doc_updates`. Typing offline then sends one doc update per note instead of one per keystroke. Not merged: any note with an encrypted row pending (merging needs the note key, which the engine never holds, and plaintext must never move after a lock snapshot), snapshot rows (`compactsUpTo`) and the rows queued before them. If a push's response was lost, the merged row repeats updates the server already has; Yjs applies them once, so this is harmless.
 - Rejected mutations are removed from the outbox, logged, and shown as a sync notice. They never block later mutations.
 - Network failure: keep the outbox, retry with exponential backoff (1 s → 60 s cap, with jitter).
 - 401: sync pauses until the user signs in again.
