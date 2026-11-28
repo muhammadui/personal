@@ -31,6 +31,7 @@ Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds an
 - [ ] **R0-5 Calendar link** [58]: a private one-way link for Google, Apple and Outlook calendars.
 - [ ] **R0-6 Quick note** [20]: one tap opens a blank note. Phone widget and shortcut, plus desktop shortcut.
 - [ ] **R0-7 Templates** [24]: planner, weekly review, meeting, journal, Cornell, plus the owner's own.
+  - Built-in templates: done 28 Nov 2026. An empty note offers Blank, Meeting, Weekly review, Journal, Cornell notes and Daily planner (`apps/app/src/ui/notes/note-templates.ts`). "Save as template" (the owner's own) needs a data-model change and waits for the owner's OK on that plan.
 - [ ] **R0-8 Presentation mode** [56]: a note or notebook full screen; swipe between pages.
 
 ## R1 — Handwritten notebooks (needs the owner's OK on the data-model plan)

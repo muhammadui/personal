@@ -1,12 +1,15 @@
 import Collaboration from "@tiptap/extension-collaboration"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
-import StarterKit from "@tiptap/starter-kit"
 import { useEffect, useRef, useState } from "react"
 import type * as Y from "yjs"
 import { docPlainText, maybeHourlySnapshot, type Store } from "@personal/client"
 import { firstLine } from "../format"
+import { useTimeZone } from "../hooks/use-time-zone"
+import { applyTemplate } from "./apply-template"
 import { EditorToolbar } from "./editor-toolbar"
-import { TaskItem, TaskList } from "./task-list-extension"
+import { noteExtensions } from "./note-extensions"
+import { templateById } from "./note-templates"
+import { TemplatePicker } from "./template-picker"
 
 const SAVE_DELAY_MS = 800
 /** Version history: try an hourly snapshot this long after typing stops. */
@@ -24,13 +27,19 @@ type Props = { store: Store; noteId: string; doc: Y.Doc; onReady?: ((api: NoteAp
  */
 export function NoteBody({ store, noteId, doc, onReady }: Props) {
   const [empty, setEmpty] = useState(true)
+  /** "Blank" hides the template choices until the note is emptied again. */
+  const [blank, setBlank] = useState(false)
+  const timeZone = useTimeZone()
   const flushRef = useRef<() => Promise<void>>(() => Promise.resolve())
   const editor = useEditor(
     {
-      extensions: [StarterKit.configure({ undoRedo: false }), TaskList, TaskItem, Collaboration.configure({ document: doc, field: "default" })],
+      extensions: [...noteExtensions, Collaboration.configure({ document: doc, field: "default" })],
       editorProps: { attributes: { class: "note-prose", "aria-label": "Note", spellcheck: "true" } },
       onCreate: ({ editor: e }) => setEmpty(e.isEmpty),
-      onUpdate: ({ editor: e }) => setEmpty(e.isEmpty),
+      onUpdate: ({ editor: e }) => {
+        setEmpty(e.isEmpty)
+        if (!e.isEmpty) setBlank(false)
+      },
     },
     [doc],
   )
@@ -93,6 +102,15 @@ export function NoteBody({ store, noteId, doc, onReady }: Props) {
           </p>
         ) : null}
         <EditorContent editor={editor} />
+        {empty && !blank ? (
+          <div className="absolute top-[62px] right-0 left-0">
+            <TemplatePicker
+              onPick={(id) => {
+                if (!applyTemplate(editor, templateById(id), new Date(), timeZone)) setBlank(true)
+              }}
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   )
