@@ -5,7 +5,7 @@ import { compareRanked, isRank, rankBetween, RANK_DIGITS, spreadRanks } from "./
 const RUNS = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CONVERGENCE_RUNS ?? 500)
 const rankArb = fc.stringMatching(/^[0-9A-Za-z]{0,20}[1-9A-Za-z]$/)
 
-describe("rank (fractional index)", () => {
+describe("rank (fractional index)", { timeout: 600_000 }, () => {
   it("a rank between any two ranks is strictly between them", () => {
     fc.assert(
       fc.property(fc.option(rankArb, { nil: null }), fc.option(rankArb, { nil: null }), (x, y) => {

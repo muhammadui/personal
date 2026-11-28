@@ -8,7 +8,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:convergence": "CONVERGENCE_RUNS=5000 vitest run src/ink src/rank"
   },
   "dependencies": {
     "uuid": "^14.0.3",

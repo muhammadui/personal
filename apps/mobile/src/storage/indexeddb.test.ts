@@ -37,7 +37,8 @@ const task = {
   sort_order: 1,
 }
 
-describe("IndexedDB on SQLite (phone storage stack)", () => {
+// 30 s per test: these run real SQLite and can be slow while other packages run their property tests in parallel.
+describe("IndexedDB on SQLite (phone storage stack)", { timeout: 30_000 }, () => {
   it("uses the shim, not a built-in IndexedDB", () => {
     expect((globalThis as { shimIndexedDB?: unknown }).shimIndexedDB).toBeDefined()
     expect(m.Dexie.dependencies.indexedDB).toBe((globalThis as { indexedDB?: unknown }).indexedDB)

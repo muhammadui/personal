@@ -28,7 +28,7 @@ export function isPrehash(value: string): boolean {
 export async function hashPassword(pepper: string, prehash: string): Promise<string> {
   if (!isPrehash(prehash)) throw new Error("Password must be stretched on the device first")
   const salt = crypto.getRandomValues(new Uint8Array(16))
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(pepper), concat(salt, encoder.encode(prehash))))
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(pepper), concat(salt, encoder.encode(prehash)) as BufferSource))
   return `${PREFIX}$${bytesToBase64(salt)}$${bytesToBase64(mac)}`
 }
 

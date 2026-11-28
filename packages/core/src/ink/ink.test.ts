@@ -84,7 +84,7 @@ const handwritingArb: fc.Arbitrary<StrokeV1> = fc
     return { tool: "pen" as const, colour: 0, width: 40, opacity: 255, renderVersion: 1, t0, durationMs: t, pressure: true, time, points }
   })
 
-describe("ink codec (StrokeV1)", () => {
+describe("ink codec (StrokeV1)", { timeout: 600_000 }, () => {
   it("round-trips every stroke within half a unit (pressure within 1/510, times exact)", () => {
     fc.assert(
       fc.property(strokeArb, (s) => {
@@ -186,7 +186,7 @@ describe("ink codec (StrokeV1)", () => {
   })
 })
 
-describe("ink codec (PatchV1, CutV1)", () => {
+describe("ink codec (PatchV1, CutV1)", { timeout: 600_000 }, () => {
   const affine = fc.tuple(...Array.from({ length: 6 }, () => fc.float({ noNaN: true, noDefaultInfinity: true, min: -1e6, max: 1e6 })))
   it("patches round-trip exactly (f32)", () => {
     fc.assert(
@@ -228,7 +228,7 @@ describe("ink codec (PatchV1, CutV1)", () => {
   })
 })
 
-describe("stroke keys, palette and render options", () => {
+describe("stroke keys, palette and render options", { timeout: 600_000 }, () => {
   it("keys sort by Lamport sequence and parse back", () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 36 ** 6 - 2 }), fc.integer({ min: 1, max: 36 ** 6 - 2 }), (a, b) => {

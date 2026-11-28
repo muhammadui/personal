@@ -11,7 +11,7 @@
     "build": "turbo run build",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter app test:e2e",
-    "test:convergence": "pnpm --filter api test:convergence",
+    "test:convergence": "pnpm --filter @personal/core test:convergence && pnpm --filter api test:convergence",
     "typecheck": "turbo run typecheck",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",

@@ -7,9 +7,16 @@ const REMOTE = "remote"
 
 /**
  * An open Yjs document. `saved()` resolves once every local edit made so far is in the log and
- * the doc outbox (edits are saved in order, one after another).
+ * the doc outbox.
  */
-export type OpenDoc = { doc: Y.Doc; ready: Promise<void>; saved: () => Promise<void>; close: () => void }
+export type OpenDoc = {
+  doc: Y.Doc
+  ready: Promise<void>
+  saved: () => Promise<void>
+  /** Apply log rows not applied yet (remote rows are also picked up on their own, in the background). */
+  refresh: () => Promise<void>
+  close: () => void
+}
 export type OpenNoteDoc = OpenDoc
 
 /** Turn stored rows into plain Yjs updates; encrypted rows need the key. */
@@ -40,10 +47,10 @@ export async function loadDoc(store: Store, docId: string, key?: CryptoKey): Pro
  * and the doc outbox in one transaction. With `key` (a locked note or notebook), edits are
  * encrypted before they reach the log or the outbox.
  */
-export function openDoc(store: Store, docId: string, key?: CryptoKey): OpenDoc {
+export function openDoc(store: Store, docId: string, key?: CryptoKey, onError: (e: unknown) => void = (e) => console.error("Could not apply synced edits", e)): OpenDoc {
   const doc = new Y.Doc()
   const applied = new Set<string>()
-  let saving: Promise<void> = Promise.resolve()
+  const pending = new Set<Promise<void>>()
 
   const loadNew = async () => {
     const rows = (await store.db.doc_updates.where("note_id").equals(docId).sortBy("created_at")).filter((r) => !applied.has(r.id))
@@ -64,20 +71,27 @@ export function openDoc(store: Store, docId: string, key?: CryptoKey): OpenDoc {
   }
   const onUpdate = (update: Uint8Array, origin: unknown) => {
     if (origin === REMOTE) return
-    saving = saving.then(() => save(update)).catch((e: unknown) => console.error("Could not save note edit", e))
+    // Saved at once (not queued behind earlier saves), so a quick close and reopen sees the edit.
+    // Yjs applies updates in any order, so the order the rows land in does not matter.
+    const p: Promise<void> = save(update)
+      .catch((e: unknown) => console.error("Could not save note edit", e))
+      .finally(() => pending.delete(p))
+    pending.add(p)
   }
 
   const ready = loadNew().then(() => {
     doc.on("update", onUpdate)
   })
   const unsubscribe = store.onRemoteDocs((ids) => {
-    if (ids.includes(docId)) void ready.then(loadNew)
+    // e.g. the note was locked on another device and this view has no key: report, never throw unhandled.
+    if (ids.includes(docId)) void ready.then(loadNew).catch(onError)
   })
 
   return {
     doc,
     ready,
-    saved: () => saving,
+    saved: () => Promise.all([...pending]).then(() => undefined),
+    refresh: () => ready.then(loadNew),
     close() {
       unsubscribe()
       doc.off("update", onUpdate)

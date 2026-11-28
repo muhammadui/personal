@@ -189,8 +189,8 @@ export function pageTitle(page: Stored<"note_pages">, doc?: Y.Doc): string {
 }
 
 /** Open a page's Yjs doc (all pages of a locked notebook use the notebook's key). */
-export function openPageDoc(store: Store, pageId: string, key?: CryptoKey): OpenDoc {
-  return openDoc(store, pageId, key)
+export function openPageDoc(store: Store, pageId: string, key?: CryptoKey, onError?: (e: unknown) => void): OpenDoc {
+  return openDoc(store, pageId, key, onError)
 }
 
 /**
