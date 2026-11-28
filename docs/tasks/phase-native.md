@@ -41,7 +41,7 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
   - theme generated from `docs/design/tokens.json`;
   - fonts bundled (Plus Jakarta Sans, JetBrains Mono);
   - Android and iOS builds run on the emulator and simulator.
-- [ ] **N-B2 Sign-in and sync:** sign-up, sign-in and the email codes, using the same device-side Argon2id prehash. Session stored in the phone's secure storage. Sync runs through the shared engine.
+- [x] **N-B2 Sign-in and sync:** sign-up, sign-in and the email codes, using the same device-side Argon2id prehash. Session stored in the phone's secure storage. Sync runs through the shared engine.
 - [ ] **N-B3 Screens:** Today, Upcoming, Lists, task sheet, quick add, Notes list, Search, Settings, Reminders, Trash. Match `docs/design/screens/` adapted to native components.
 - [ ] **N-B4 Note editor:**
   - the existing TipTap + Yjs editor inside a native WebView;

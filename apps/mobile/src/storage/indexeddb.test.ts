@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import type { default as DexieType, liveQuery as liveQueryType } from "dexie"
 import { nodeSqliteOpener } from "../../scripts/node-sqlite.mjs"
-import type { PersonalDb as PersonalDbType } from "../spike/db"
-import type { Store as StoreType } from "../spike/store"
+import type { PersonalDb as PersonalDbType, Store as StoreType } from "@personal/client"
 
 // The same stack the phone uses (SQLite -> WebSQL -> indexeddbshim -> Dexie), with node:sqlite
 // standing in for expo-sqlite. Dexie must load after indexedDB exists, hence the dynamic imports.
@@ -21,10 +20,9 @@ beforeAll(async () => {
   const { installIndexedDb } = await import("./indexeddb")
   installIndexedDb(globalThis, nodeSqliteOpener())
   const dexie = await import("dexie")
-  const db = await import("../spike/db")
-  const store = await import("../spike/store")
+  const client = await import("@personal/client")
   const core = await import("@personal/core")
-  m = { Dexie: dexie.default, liveQuery: dexie.liveQuery, PersonalDb: db.PersonalDb, Store: store.Store, newId: core.newId }
+  m = { Dexie: dexie.default, liveQuery: dexie.liveQuery, PersonalDb: client.PersonalDb, Store: client.Store, newId: core.newId }
 })
 
 const task = {

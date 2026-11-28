@@ -1,54 +1,47 @@
-import { router } from "expo-router"
-import { Pressable, StyleSheet, Text, View } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { useEffect, useState } from "react"
+import { ActivityIndicator, View } from "react-native"
+import { AuthScreen } from "../screens/auth/auth-screen"
+import { TodayScreen } from "../screens/today-screen"
+import { UnsafeScreen } from "../screens/unsafe-screen"
+import { VerifyScreen } from "../screens/verify-screen"
+import { useSessionContext } from "../session/session-provider"
 import { useTheme } from "../theme/use-theme"
 
-/** Placeholder home screen until the real screens arrive (N-B3). */
+/** The app's front door: storage check, then sign-in or Today. */
 export default function Home() {
   const t = useTheme()
-  return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: t.color.canvas }]}>
-      <View style={{ padding: t.spacing.s5, gap: t.spacing.s4 }}>
-        <Text style={[t.type.label, { color: t.color.inkMuted, textTransform: "uppercase" }]}>
-          Personal
-        </Text>
-        <Text style={[t.type.title1, { color: t.color.ink }]}>Notes and tasks</Text>
-        <View
-          style={{
-            backgroundColor: t.color.surface,
-            borderColor: t.color.line,
-            borderWidth: 1,
-            borderRadius: t.radius.lg,
-            padding: t.spacing.s5,
-            gap: t.spacing.s2,
-            boxShadow: t.shadow.sm,
-          }}
-        >
-          <Text style={[t.type.bodyStrong, { color: t.color.ink }]}>
-            The phone app is on its way
-          </Text>
-          <Text style={[t.type.body, { color: t.color.inkSecondary }]}>
-            This early build checks the fonts, colours and storage on your phone.
-          </Text>
-          <Text style={[t.type.code, { color: t.color.inkMuted }]}>build: development</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/storage-test")}
-          style={({ pressed }) => ({
-            backgroundColor: pressed ? t.color.brandBlueHover : t.color.brandBlue,
-            borderRadius: t.radius.md,
-            minHeight: 44,
-            paddingHorizontal: t.spacing.s4,
-            alignItems: "center",
-            justifyContent: "center",
-          })}
-        >
-          <Text style={[t.type.bodyStrong, { color: t.color.inkOnBrand }]}>Run storage test</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
-  )
-}
+  const { state, startSession } = useSessionContext()
+  const [overlay, setOverlay] = useState<"verify" | "sign-in" | null>(null)
+  const justSignedUp = state.status === "ready" && state.justSignedUp
 
-const styles = StyleSheet.create({ fill: { flex: 1 } })
+  useEffect(() => {
+    if (justSignedUp) setOverlay("verify")
+  }, [justSignedUp])
+
+  if (state.status === "checking") {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.color.canvas }}>
+        <ActivityIndicator color={t.color.brandBlue} />
+      </View>
+    )
+  }
+  if (state.status === "unsafe") return <UnsafeScreen />
+  if (state.status === "signed-out") {
+    return <AuthScreen onSignedIn={(user, opts) => startSession(user, opts)} />
+  }
+  const { user } = state.session
+  if (overlay === "verify" && !user.emailVerified) return <VerifyScreen onClose={() => setOverlay(null)} />
+  if (overlay === "sign-in") {
+    return (
+      <AuthScreen
+        initialEmail={user.email}
+        onCancel={() => setOverlay(null)}
+        onSignedIn={async (u) => {
+          setOverlay(null)
+          await startSession(u)
+        }}
+      />
+    )
+  }
+  return <TodayScreen onVerify={() => setOverlay("verify")} onSignInAgain={() => setOverlay("sign-in")} />
+}
