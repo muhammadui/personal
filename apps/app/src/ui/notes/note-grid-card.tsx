@@ -3,11 +3,30 @@ import { Link } from "@tanstack/react-router"
 import { Lock, Pin, Star } from "lucide-react"
 import type { Stored } from "@personal/client"
 import { editedLabel, firstLine, snippet } from "../format"
+import { tagText } from "../tags/tag-chips"
 
 const COLOURS = new Set<NoteColour>(["lilac", "sand", "mint", "blue", "navy"])
 
 /** A note as a `.note-card` (grids on desktop, pinned notes on phones). Locked notes are navy with no preview. */
-export function NoteGridCard({ note, now, timeZone, compact = false, className }: { note: Stored<"notes">; now: Date; timeZone: string; compact?: boolean; className?: string }) {
+export function NoteGridCard({
+  note,
+  now,
+  timeZone,
+  compact = false,
+  className,
+  folder,
+  tags,
+}: {
+  note: Stored<"notes">
+  now: Date
+  timeZone: string
+  compact?: boolean
+  className?: string
+  /** Folder path as shown above the title, e.g. "Work · Meetings". */
+  folder?: string | undefined
+  tags?: Stored<"tags">[] | undefined
+}) {
+  const tagLine = tagText(tags)
   if (note.locked) {
     return (
       <NoteCard
@@ -22,6 +41,7 @@ export function NoteGridCard({ note, now, timeZone, compact = false, className }
           </span>
         }
         meta="Locked · unlock with PIN"
+        eyebrow={folder}
         eyebrowIcon={<Lock size={16} strokeWidth={2} aria-hidden style={{ color: "var(--ink-on-brand)" }} />}
         render={({ className: cls, children }) => (
           <Link to="/notes/$noteId" params={{ noteId: note.id }} className={`${cls} ${className ?? ""}`} style={compact ? { minHeight: 0 } : undefined}>
@@ -38,7 +58,8 @@ export function NoteGridCard({ note, now, timeZone, compact = false, className }
       compact={compact}
       title={note.title || firstLine(note.plain_text ?? "") || "Untitled"}
       preview={snippet(note.plain_text ?? "", 220) || undefined}
-      meta={editedLabel(note.updated_at, now, timeZone)}
+      eyebrow={folder}
+      meta={tagLine ? `${editedLabel(note.updated_at, now, timeZone)} · ${tagLine}` : editedLabel(note.updated_at, now, timeZone)}
       eyebrowIcon={note.pinned ? <Pin size={16} strokeWidth={2} aria-hidden style={{ color: "var(--text-accent)" }} /> : note.favourite ? <Star size={16} strokeWidth={2} aria-hidden /> : undefined}
       render={({ className: cls, children }) => (
         <Link to="/notes/$noteId" params={{ noteId: note.id }} className={`${cls} ${className ?? ""}`} style={compact ? { minHeight: 0 } : undefined}>

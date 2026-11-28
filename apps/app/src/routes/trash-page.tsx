@@ -1,6 +1,6 @@
 import { Banner, Button, EmptyState, List } from "@personal/ui"
-import { FileText, Info, ListTodo, RotateCcw, SquareCheck, Trash2 } from "lucide-react"
-import { restoreList, trash } from "@personal/client"
+import { FileText, Folder, Info, ListTodo, RotateCcw, SquareCheck, Trash2 } from "lucide-react"
+import { restoreFolder, restoreList, trash } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { BackLink } from "../ui/back-link"
@@ -12,7 +12,7 @@ import { useToast } from "../ui/shell/toast-provider"
 
 const lowerRelative = (rel: string) => (rel === "Just now" || rel === "Yesterday" ? rel.toLowerCase() : rel)
 
-type Item = { id: string; kind: "task" | "note" | "list"; title: string; deletedAt: string }
+type Item = { id: string; kind: "task" | "note" | "list" | "folder"; title: string; deletedAt: string }
 
 /** PhoneTrash. Items are purged by the server after 30 days; there is no manual "empty". */
 export function TrashPage() {
@@ -27,16 +27,18 @@ export function TrashPage() {
         ...data.notes.map((n) => ({ id: n.id, kind: "note" as const, title: n.title || firstLine(n.plain_text ?? "") || "Untitled", deletedAt: n.deleted_at! })),
         ...data.tasks.filter((t) => !t.parent_id).map((t) => ({ id: t.id, kind: "task" as const, title: t.title || "Untitled", deletedAt: t.deleted_at! })),
         ...data.lists.map((l) => ({ id: l.id, kind: "list" as const, title: l.name, deletedAt: l.deleted_at! })),
+        ...data.folders.map((f) => ({ id: f.id, kind: "folder" as const, title: f.name, deletedAt: f.deleted_at! })),
       ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
     : []
 
   const restore = async (item: Item) => {
     if (item.kind === "list") await restoreList(store, item.id)
+    else if (item.kind === "folder") await restoreFolder(store, item.id)
     else await store.restore(item.kind === "task" ? "tasks" : "notes", item.id)
     showToast({ message: `Restored “${item.title}”` })
   }
 
-  const kindLabel = { task: "Task", note: "Note", list: "List" }
+  const kindLabel = { task: "Task", note: "Note", list: "List", folder: "Folder" }
 
   return (
     <>
@@ -55,7 +57,15 @@ export function TrashPage() {
           {items.map((item) => (
             <div key={`${item.kind}-${item.id}`} className="task" style={{ minHeight: 64 }}>
               <span className="tile" style={{ color: "var(--ink-muted)" }}>
-                {item.kind === "note" ? <FileText size={18} strokeWidth={2} aria-hidden /> : item.kind === "task" ? <SquareCheck size={18} strokeWidth={2} aria-hidden /> : <ListTodo size={18} strokeWidth={2} aria-hidden />}
+                {item.kind === "note" ? (
+                  <FileText size={18} strokeWidth={2} aria-hidden />
+                ) : item.kind === "task" ? (
+                  <SquareCheck size={18} strokeWidth={2} aria-hidden />
+                ) : item.kind === "folder" ? (
+                  <Folder size={18} strokeWidth={2} aria-hidden />
+                ) : (
+                  <ListTodo size={18} strokeWidth={2} aria-hidden />
+                )}
               </span>
               <span className="task-body">
                 <span className="t-body-strong truncate">{item.title}</span>

@@ -1,5 +1,5 @@
 import { Button, Sheet } from "@personal/ui"
-import { Copy, FileCode, FileText, History, Lock, LockOpen, Star, Trash2 } from "lucide-react"
+import { Copy, FileCode, FileText, FolderInput, Hash, History, Lock, LockOpen, Star, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
 import type { Stored } from "@personal/client"
 import { editedLabel } from "../format"
@@ -14,6 +14,10 @@ type Props = {
   api: NoteApi | null
   now: Date
   timeZone: string
+  /** The note's folder path, empty when it is in no folder. */
+  folderLabel: string
+  onMove: () => void
+  onTags: () => void
   onHistory: () => void
   onLock: () => void
   onRemoveLock: () => void
@@ -53,7 +57,7 @@ function Row({ icon, label, detail, danger = false, onClick }: { icon: ReactNode
 const ICON = { size: 20, strokeWidth: 2, "aria-hidden": true } as const
 
 /** PhoneExport: the note's More menu. Export, copy, history, lock and delete. */
-export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, onHistory, onLock, onRemoveLock, onDelete, onToggleFavourite }: Props) {
+export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, folderLabel, onMove, onTags, onHistory, onLock, onRemoveLock, onDelete, onToggleFavourite }: Props) {
   const { showToast } = useToast()
   const title = note.title || "Untitled"
   const json = (): PmNode | null => (api ? (api.editor.getJSON() as PmNode) : null)
@@ -102,6 +106,8 @@ export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, onHi
         </div>
       </div>
       <div className="list">
+        <Row icon={<FolderInput {...ICON} />} label="Move to folder" detail={folderLabel ? `In ${folderLabel}` : "Not in a folder"} onClick={onMove} />
+        <Row icon={<Hash {...ICON} />} label="Tags" detail="Add or remove tags" onClick={onTags} />
         <Row icon={<Copy {...ICON} />} label="Copy as text" detail="Paste into WhatsApp, email or anywhere" onClick={() => void copy()} />
         {note.locked ? null : <Row icon={<History {...ICON} />} label="Version history" detail="See and restore earlier versions" onClick={onHistory} />}
         <Row

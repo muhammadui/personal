@@ -2,6 +2,7 @@ import { List } from "@personal/ui"
 import type { Stored } from "@personal/client"
 import { useLists } from "../hooks/use-lists"
 import { useReminderTargets } from "../hooks/use-reminder-targets"
+import { useTaskTags } from "../hooks/use-tags"
 import { useUnsyncedIds } from "../hooks/use-unsynced-ids"
 import { TaskItem } from "./task-item"
 import { useTaskSheet } from "./task-sheet-provider"
@@ -19,6 +20,7 @@ type Props = {
 export function TaskList({ tasks, now, timeZone, showList = false, warn = false }: Props) {
   const reminders = useReminderTargets()
   const unsynced = useUnsyncedIds()
+  const tags = useTaskTags()
   const { lists } = useLists()
   const { openTask, openId } = useTaskSheet()
   const inbox = lists.find((l) => l.is_inbox)
@@ -38,6 +40,7 @@ export function TaskList({ tasks, now, timeZone, showList = false, warn = false 
                 timeZone,
                 reminderAt: reminders.get(t.id),
                 unsynced: unsynced.has(t.id),
+                tags: tags.get(t.id)?.map((tag) => tag.name),
                 list: list ? { name: list.name, colour: list.colour, inbox: list.is_inbox } : undefined,
               }}
             />
