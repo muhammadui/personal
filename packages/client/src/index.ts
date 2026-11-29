@@ -17,7 +17,7 @@ export {
 export { setArgon2id, wasmArgon2id, type Argon2id, type Argon2idParams } from "./argon2"
 
 // Local database and store
-export { PersonalDb, deleteLocalData, type DocOutboxEntry, type LocalDocUpdate, type OutboxEntry, type Stored, type SyncStateRow, type UnknownRecord } from "./data/db"
+export { PersonalDb, deleteLocalData, type DocOutboxEntry, type LocalDocUpdate, type OutboxEntry, type PageCacheRow, type Stored, type SyncStateRow, type UnknownRecord } from "./data/db"
 export { Store, WriteError } from "./data/store"
 export { openUserStore } from "./data/open-store"
 export { isOpenableNote } from "./data/note-kind"
@@ -44,7 +44,10 @@ export {
 
 // Sync
 export { SyncEngine, type EngineOptions, type SyncStatus } from "./sync/engine"
-export { compactNoteDoc, docPlainText, openNoteDoc, type OpenNoteDoc } from "./sync/note-docs"
+export { compactNoteDoc, docPlainText, loadDoc, openDoc, openNoteDoc, type OpenDoc, type OpenNoteDoc } from "./sync/note-docs"
+
+// Notebooks (docs/plans/notebooks-data-model.md)
+export * from "./notebook"
 export {
   MAX_PIN_LENGTH,
   MIN_PIN_LENGTH,

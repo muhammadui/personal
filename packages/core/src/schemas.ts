@@ -51,11 +51,44 @@ export const noteSchema = z.strictObject({
   lock_salt: opt(z.string().max(100)),
   lock_check: opt(z.string().max(200)),
   last_opened_at: opt(iso),
+  /** Absent/null = "text". Set when the note is created and never changed (docs/plans/notebooks-data-model.md). */
+  kind: opt(z.enum(["text", "notebook", "whiteboard"])),
+  /** Notebook cover design token, e.g. "cover-navy". */
+  cover: opt(shortText(64)),
+  /** Custom cover image (R3). */
+  cover_attachment_id: opt(uuid),
+})
+
+/**
+ * One page of a notebook or whiteboard. The page id is also the id of the page's Yjs document
+ * (ink, items, meta) in the doc_updates log. Order = (rank, id).
+ */
+export const notePageSchema = z.strictObject({
+  ...base,
+  note_id: uuid,
+  rank: z.string().min(1).max(64).regex(/^[0-9A-Za-z]+$/),
+  /** PDF points; null = endless (whiteboard). */
+  width_pt: opt(z.number().positive().max(14_400)),
+  height_pt: opt(z.number().positive().max(14_400)),
+  paper: z.enum(["blank", "lined", "grid", "dotted", "cornell"]),
+  paper_spacing_pt: opt(z.number().min(4).max(72)),
+  paper_colour: opt(colour),
+  background_kind: opt(z.enum(["pdf", "image"])),
+  background_attachment_id: opt(uuid),
+  background_page: opt(z.number().int().min(0).max(9_999)),
+  bookmarked: z.boolean(),
+  tab_colour: opt(colour),
+  /** Blank while the notebook is locked (kept in the encrypted page doc instead). */
+  title: opt(shortText(200)),
+  /** Derived from the page doc: recognised ink + text boxes. Blank while locked. */
+  search_text: opt(shortText(20_000)),
 })
 
 export const noteVersionSchema = z.strictObject({
   ...base,
   note_id: uuid,
+  /** Set: a snapshot of one notebook page's doc (note_id stays the notebook). */
+  page_id: opt(uuid),
   snapshot: z.string().max(5_000_000),
   reason: z.enum(["hourly", "restore", "manual"]),
 })
@@ -151,6 +184,7 @@ export const tableSchemas = {
   settings: settingsSchema,
   folders: folderSchema,
   notes: noteSchema,
+  note_pages: notePageSchema,
   note_versions: noteVersionSchema,
   lists: listSchema,
   tasks: taskSchema,
@@ -171,6 +205,7 @@ export type TableData = { [K in SyncedTable]: z.infer<(typeof tableSchemas)[K]> 
 export type Settings = TableData["settings"]
 export type Folder = TableData["folders"]
 export type Note = TableData["notes"]
+export type NotePage = TableData["note_pages"]
 export type NoteVersion = TableData["note_versions"]
 export type List = TableData["lists"]
 export type Task = TableData["tasks"]

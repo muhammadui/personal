@@ -39,16 +39,38 @@ export async function updateWaitingNotice(store: Store, online: boolean, now = D
  * the same rows daily; this is a local cleanup only, so nothing goes to the outbox.
  */
 export async function purgeLocalTombstones(store: Store, now = Date.now()): Promise<number> {
+  const { db } = store
   const cutoff = new Date(now - PURGE_AFTER_MS).toISOString()
   let purged = 0
+  const purgedNotes: string[] = []
+  const purgedPages: string[] = []
   for (const table of SYNCED_TABLES) {
-    const t = store.db.recordTable(table)
+    const t = db.recordTable(table)
     const old = await t.filter((r) => Boolean(r.deleted_at) && (r.deleted_at as string) < cutoff).primaryKeys()
     if (old.length > 0) {
       await t.bulkDelete(old)
-      if (table === "notes") await store.db.doc_updates.where("note_id").anyOf(old).delete()
+      if (table === "notes") purgedNotes.push(...old)
+      if (table === "note_pages") purgedPages.push(...old)
       purged += old.length
     }
+  }
+  // The same cascades as the server's purge job (apps/api/src/purge.ts): a purged note takes its
+  // notebook pages, every purged note and page takes its doc log, and orphaned versions go too.
+  if (purgedNotes.length > 0) {
+    const children = await db.note_pages.where("note_id").anyOf(purgedNotes).primaryKeys()
+    await db.note_pages.bulkDelete(children)
+    purgedPages.push(...children)
+    purged += children.length
+  }
+  const notes = new Set(purgedNotes)
+  const pages = new Set(purgedPages)
+  if (notes.size > 0 || pages.size > 0) {
+    const orphans = await db.note_versions.filter((v) => notes.has(v.note_id) || (v.page_id !== undefined && v.page_id !== null && pages.has(v.page_id))).primaryKeys()
+    await db.note_versions.bulkDelete(orphans)
+    purged += orphans.length
+    const docIds = [...purgedNotes, ...purgedPages]
+    await db.doc_updates.where("note_id").anyOf(docIds).delete()
+    await db.page_cache.bulkDelete(purgedPages)
   }
   return purged
 }

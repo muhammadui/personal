@@ -4,7 +4,7 @@ The local database is the source of truth for the UI. The server is a relay and 
 
 ## Local store
 - Records (folders, notes, tasks, lists, reminders, tags, settings, notifications, …): IndexedDB via Dexie, typed tables. One database per signed-in user, named `personal-<userId>`.
-- Note bodies: one Yjs document per note. Every Yjs update is stored in the Dexie table `doc_updates` (the device's own log) in the same transaction as its outbox entry. Opening a note replays its log; the log is compacted into one update now and then.
+- Note bodies: one Yjs document per note, plus one per notebook page (doc id = `note_pages.id`; a notebook's own doc stays empty, see docs/plans/notebooks-data-model.md). Every Yjs update is stored in the Dexie table `doc_updates` (the device's own log) in the same transaction as its outbox entry. Opening a note replays its log; the log is compacted into one update now and then (a notebook page is compacted by loading the doc and encoding its state, so erased strokes are garbage-collected; `Y.mergeUpdates` would keep them).
 - Search: MiniSearch index over note plain text, task titles and tags; rebuilt on start, updated on every save.
 - Outbox: Dexie tables `outbox` (record mutations) and `doc_outbox` (Yjs updates), device only.
 - Attachments (phase 2): OPFS, keyed by SHA-256 content hash.
@@ -21,7 +21,7 @@ The local database is the source of truth for the UI. The server is a relay and 
 ```ts
 type Mutation = {
   id: string;            // client mutation ID, UUIDv7, unique forever
-  table: SyncedTable;    // 'folders' | 'notes' | 'tasks' | 'lists' | 'tags' | 'note_tags' | 'task_tags'
+  table: SyncedTable;    // 'folders' | 'notes' | 'note_pages' | 'tasks' | 'lists' | 'tags' | 'note_tags' | 'task_tags'
                          // | 'attachments' | 'reminders' | 'reminder_occurrences' | 'notifications' | 'settings'
                          // | 'note_versions'
   recordId: string;      // id of the record
@@ -32,7 +32,7 @@ type Mutation = {
 
 type DocUpdate = {
   id: string;            // UUIDv7, unique forever (idempotency)
-  noteId: string;
+  noteId: string;        // the doc id: a note, or a notebook page (note_pages.id)
   update: string;        // base64 Yjs update
   compactsUpTo?: number; // set when this update is a snapshot replacing every server update with server_version <= n
 };
@@ -40,7 +40,7 @@ type DocUpdate = {
 
 ## Server storage
 - `records(user_id, tbl, id, data jsonb, field_hlc jsonb, server_version)`; primary key `(user_id, tbl, id)`. `data` is validated per table with the Zod schemas in `packages/core`.
-- `doc_updates(user_id, id, note_id, data bytea, server_version)`.
+- `doc_updates(user_id, id, note_id, data bytea, server_version)`. `note_id` is the doc id: a note or a notebook page.
 - `mutations(user_id, id, applied_at)`: idempotency log for both mutations and doc updates.
 - `user_sync_state(user_id, server_version)`: per-user counter. A push locks this row (`SELECT … FOR UPDATE`) so pushes for one user are serialised and commit in version order (a puller can never skip a version).
 - Row-level security on all four tables.
@@ -68,7 +68,7 @@ POST /api/sync/push
         "rejected": [{ "id": string, "code": string, "message": string }],
         "serverVersion": number }
 ```
-- Coalescing: before pushing, the engine merges pending plaintext `doc_outbox` rows per note with `Y.mergeUpdates` under a fresh id (inputs up to 512 KB per merged row), in one Dexie transaction that also replaces those rows in the local log `doc_updates`. Typing offline then sends one doc update per note instead of one per keystroke. Not merged: any note with an encrypted row pending (merging needs the note key, which the engine never holds, and plaintext must never move after a lock snapshot), snapshot rows (`compactsUpTo`) and the rows queued before them. If a push's response was lost, the merged row repeats updates the server already has; Yjs applies them once, so this is harmless.
+- Coalescing: before pushing, the engine merges pending plaintext `doc_outbox` rows per doc (a note or a notebook page) with `Y.mergeUpdates` under a fresh id (inputs up to 512 KB per merged row), in one Dexie transaction that also replaces those rows in the local log `doc_updates`. Typing offline then sends one doc update per note instead of one per keystroke. Not merged: any note with an encrypted row pending (merging needs the note key, which the engine never holds, and plaintext must never move after a lock snapshot), snapshot rows (`compactsUpTo`) and the rows queued before them. If a push's response was lost, the merged row repeats updates the server already has; Yjs applies them once, so this is harmless.
 - Rejected mutations are removed from the outbox, logged, and shown as a sync notice. They never block later mutations.
 - Network failure: keep the outbox, retry with exponential backoff (1 s → 60 s cap, with jitter).
 - 401: sync pauses until the user signs in again. Signing in again as the same account resumes the same engine (`SyncEngine.resumeAfterSignIn`): the outbox is kept and pushed, no reload needed.
@@ -99,6 +99,8 @@ A newer build may sync tables or fields an older build does not know (e.g. `note
 | Data | Rule | Example |
 | --- | --- | --- |
 | Note body | Yjs CRDT merge; no edit lost | Laptop adds a paragraph offline, phone fixes a typo elsewhere; both survive |
+| Notebook page ink | Yjs maps in the page doc: strokes are immutable blobs, so concurrent strokes union; erase wins over a concurrent move; partial erases (cuts) union; one of two concurrent moves wins, the same everywhere | Two devices draw on page 3 offline; every stroke survives |
+| Page order and settings | `note_pages` records, last write wins per field; order by (rank, id) | Both reorder pages; same order everywhere |
 | Record fields | Last write wins per field, by HLC | Laptop renames a task, phone changes its due date; both apply |
 | Same field on two devices | Later HLC wins | Two titles; later one shows |
 | Delete vs edit | `deleted_at` is its own field and only Delete/Restore write it, so an edit never undeletes. The item sits in Trash with the edit applied; restorable | Note deleted on laptop, edited on phone → in Trash with the edit |

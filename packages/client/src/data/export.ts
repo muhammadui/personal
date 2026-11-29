@@ -1,4 +1,4 @@
-import { SYNCED_TABLES } from "@personal/core"
+import { bytesToBase64, SYNCED_TABLES } from "@personal/core"
 import * as Y from "yjs"
 import type { Store } from "./store"
 import { isEncrypted } from "../sync/note-crypto"
@@ -7,6 +7,8 @@ import { isEncrypted } from "../sync/note-crypto"
  * Export everything on this device (docs/security.md "Account controls"). Built entirely from
  * local data, so it works offline. One JSON file: every record plus each note body as
  * Markdown-ish plain text. Locked notes are exported as ciphertext markers, never decrypted.
+ * Notebook pages are exported as their raw Yjs doc state (base64; the page's ink, items and
+ * meta), so a backup keeps the ink exactly; pages of a locked notebook are not decrypted.
  */
 export type ExportFile = {
   app: "personal"
@@ -14,6 +16,8 @@ export type ExportFile = {
   exported_at: string
   records: Record<string, unknown[]>
   note_bodies: { note_id: string; title: string; text: string | null; locked: boolean }[]
+  /** One entry per notebook page: `state` is the page doc's Yjs state (base64), null if locked. */
+  page_docs: { page_id: string; note_id: string; state: string | null; locked: boolean }[]
 }
 
 function fragmentToText(doc: Y.Doc): string {
@@ -49,7 +53,7 @@ export async function buildExport(store: Store): Promise<ExportFile> {
   const notes = await store.db.notes.toArray()
   const note_bodies: ExportFile["note_bodies"] = []
   for (const n of notes) {
-    if (n.deleted_at) continue
+    if (n.deleted_at || n.kind === "notebook" || n.kind === "whiteboard") continue
     const rows = await store.db.doc_updates.where("note_id").equals(n.id).toArray()
     if (n.locked || rows.some((r) => isEncrypted(r.update))) {
       note_bodies.push({ note_id: n.id, title: n.title, text: null, locked: true })
@@ -59,5 +63,22 @@ export async function buildExport(store: Store): Promise<ExportFile> {
     for (const r of rows) Y.applyUpdate(doc, r.update)
     note_bodies.push({ note_id: n.id, title: n.title, text: fragmentToText(doc), locked: false })
   }
-  return { app: "personal", version: 1, exported_at: new Date().toISOString(), records, note_bodies }
+  const notesById = new Map(notes.map((n) => [n.id, n]))
+  const page_docs: ExportFile["page_docs"] = []
+  for (const page of await store.db.note_pages.toArray()) {
+    const notebook = notesById.get(page.note_id)
+    if (page.deleted_at || !notebook || notebook.deleted_at) continue
+    const rows = await store.db.doc_updates.where("note_id").equals(page.id).sortBy("created_at")
+    if (notebook.locked || rows.some((r) => isEncrypted(r.update))) {
+      page_docs.push({ page_id: page.id, note_id: page.note_id, state: null, locked: true })
+      continue
+    }
+    const doc = new Y.Doc()
+    Y.transact(doc, () => {
+      for (const r of rows) Y.applyUpdate(doc, r.update)
+    })
+    page_docs.push({ page_id: page.id, note_id: page.note_id, state: bytesToBase64(Y.encodeStateAsUpdate(doc)), locked: false })
+    doc.destroy()
+  }
+  return { app: "personal", version: 1, exported_at: new Date().toISOString(), records, note_bodies, page_docs }
 }

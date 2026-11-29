@@ -37,11 +37,12 @@ Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds an
   - Typed notes: done 28 Nov 2026. Note actions → Present shows the note full screen, a new slide at every heading; arrow keys, swipe and on-screen buttons move, Esc closes. Notebooks (pages) follow with R1.
 
 ## R1 — Handwritten notebooks (needs the owner's OK on the data-model plan)
-- [ ] **R1-1 Notebook data model** [16]:
-  - a note kind with pages;
-  - ink strokes stored in the note's Yjs document so they merge;
-  - works with locks, Trash, version history and export.
+- [x] **R1-1 Notebook data model** [16] (plan: docs/plans/notebooks-data-model.md):
+  - a note kind with pages (`notes.kind`, `note_pages` records);
+  - ink strokes stored in each page's own Yjs document (doc id = page id) so they merge;
+  - works with locks, Trash, version history (per page) and export.
   - Done when: random ink edits on simulated offline devices always converge (property test).
+  - Done 28 Nov 2026 (data layer only, no screens yet): ink codec and ranks in `packages/core`, notebook operations in `packages/client/src/notebook/`, the notebook Gate in `apps/api/test/notebook-convergence.test.ts` (500 runs per property in `pnpm test`, 5,000 in `pnpm test:convergence`).
 - [ ] **R1-2 Pens** [1, 2, 13]:
   - pen, highlighter and eraser;
   - colours from the design tokens, and thickness;

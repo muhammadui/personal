@@ -27,6 +27,7 @@ export type Mutation = z.infer<typeof mutationSchema>
 
 export const docUpdateSchema = z.strictObject({
   id: z.uuid(),
+  /** The Yjs document's id: a note id, or a notebook page id (`note_pages.id`). */
   noteId: z.uuid(),
   update: z.base64().max(Math.ceil((MAX_DOC_UPDATE_BYTES * 4) / 3) + 4),
   compactsUpTo: z.number().int().nonnegative().optional(),
@@ -57,6 +58,7 @@ export type PulledRecord = {
   fieldHlc: Record<string, string>
   serverVersion: number
 }
+/** `noteId` is the doc id: a note or a notebook page. */
 export type PulledDoc = { id: string; noteId: string; update: string; serverVersion: number }
 
 export type PullResponse = {

@@ -1,0 +1,9 @@
+{
+  "//": "The notebook Gate runs the client data layer (@personal/client, written for browsers and phones) against the server code, so it is type-checked with DOM types instead of Workers types.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["test/notebook-convergence.test.ts"]
+}

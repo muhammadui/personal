@@ -71,12 +71,18 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261103.1
         version: 5.20261103.1
+      '@personal/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.2
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+      fake-indexeddb:
+        specifier: ^6.2.7
+        version: 6.2.7
       fast-check:
         specifier: ^4.10.2
         version: 4.10.2

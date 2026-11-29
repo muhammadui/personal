@@ -48,8 +48,10 @@ const taskData = (title: string) => ({
   sort_order: 1,
 })
 
-/** An "older build": it does not know `note_versions` yet (nor `note_pages`, which no build knows today). */
-const OLD_BUILD_TABLES = new Set<string>(SYNCED_TABLES.filter((t) => t !== "note_versions"))
+/** An "older build": it does not know `note_versions` or `note_pages` yet. */
+const OLD_BUILD_TABLES = new Set<string>(SYNCED_TABLES.filter((t) => t !== "note_versions" && t !== "note_pages"))
+/** A table that no build knows today (a future version's), to show kept rows stay kept. */
+const FUTURE_TABLE = "stickers_v9"
 
 function oldDevice(server: FakeSyncServer) {
   const userId = newId()
@@ -75,6 +77,8 @@ describe("forward compatibility (unknown tables and note kinds)", () => {
     serverRow(server, "note_pages", pageId, { created_at: iso, updated_at: iso, note_id: notebookId, rank: "a0" })
     serverRow(server, "note_versions", versionId, { created_at: iso, updated_at: iso, note_id: notebookId, snapshot: "", reason: "manual" })
     serverRow(server, "tasks", taskId, taskData("Buy paper"))
+    const futureId = newId()
+    serverRow(server, FUTURE_TABLE, futureId, { created_at: iso, updated_at: iso, name: "star" })
 
     const a = oldDevice(server)
     await a.engine.syncNow()
@@ -88,7 +92,7 @@ describe("forward compatibility (unknown tables and note kinds)", () => {
     expect(isOpenableNote(note!)).toBe(false)
     expect(await a.db.tasks.get(taskId)).toBeDefined()
     // Unknown tables are kept device-only.
-    expect((await a.db.unknown_records.toArray()).map((r) => r.table).sort()).toEqual(["note_pages", "note_versions"])
+    expect((await a.db.unknown_records.toArray()).map((r) => r.table).sort()).toEqual(["note_pages", "note_versions", FUTURE_TABLE])
     expect(await a.db.note_versions.get(versionId)).toBeUndefined()
 
     // Later pulls still apply, including updates to a kept row, and the cursor keeps moving.
@@ -109,7 +113,7 @@ describe("forward compatibility (unknown tables and note kinds)", () => {
     expect(await a.store.pendingCount()).toBe(0)
     expect(server.records.get(`tasks:${taskId}`)?.state.data.title).toBe("Buy more paper")
 
-    // "Upgrade": reopen the same database with this build, which knows note_versions.
+    // "Upgrade": reopen the same database with this build, which knows note_versions and note_pages.
     a.engine.stop()
     a.db.close()
     const upgraded = await openUserStore(a.userId)
@@ -117,8 +121,9 @@ describe("forward compatibility (unknown tables and note kinds)", () => {
     const version = await upgraded.db.note_versions.get(versionId)
     expect(version).toMatchObject({ note_id: notebookId, reason: "manual" })
     expect(Object.keys(version!._hlc).sort()).toEqual(["created_at", "note_id", "reason", "snapshot", "updated_at"])
+    expect(await upgraded.db.note_pages.get(pageId)).toMatchObject({ note_id: notebookId, rank: "a1" })
     // Still-unknown tables stay kept; replayed rows are gone from the side table.
-    expect((await upgraded.db.unknown_records.toArray()).map((r) => r.table)).toEqual(["note_pages"])
+    expect((await upgraded.db.unknown_records.toArray()).map((r) => r.table)).toEqual([FUTURE_TABLE])
     expect(await upgraded.replayUnknownRecords()).toBe(0)
   })
 
