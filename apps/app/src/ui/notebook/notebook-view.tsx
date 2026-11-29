@@ -26,7 +26,6 @@ import { LockedNote } from "../notes/locked-note"
 import { useToast } from "../shell/toast-provider"
 import { useSyncLabel } from "../shell/use-sync-label"
 import { NotebookActionsSheet } from "./notebook-actions-sheet"
-import { downloadBytes, notebookPdf, pdfFileName } from "./notebook-pdf"
 import { NotebookPresentation } from "./notebook-presentation"
 import { PageCanvas } from "./page-canvas"
 import { PageSheet } from "./page-sheet"
@@ -215,6 +214,8 @@ export function NotebookView({ note }: { note: Stored<"notes"> }) {
     showToast({ message: "Preparing the PDF…" })
     try {
       await docs.flush()
+      // pdf-lib is loaded only when a PDF is made.
+      const { downloadBytes, notebookPdf, pdfFileName } = await import("./notebook-pdf")
       const bytes = await notebookPdf(store, note, note.locked ? key : undefined)
       downloadBytes(pdfFileName(note.title), bytes, "application/pdf")
       showToast({ message: "PDF saved to your downloads" })

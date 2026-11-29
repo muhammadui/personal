@@ -3,7 +3,7 @@ import { INK_EPOCH_MS, type StrokeV1 } from "@personal/core"
 import { Button } from "@personal/ui"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
-import { useStore } from "../../data/session"
+import { useOptionalStore } from "../../data/session"
 
 /** A handwriting-like stroke: a short wavy word of `n` points at (x, y) in units. */
 function word(x: number, y: number, n: number, seed: number): StrokeV1 {
@@ -33,13 +33,15 @@ async function fillPage(store: Store, pageId: string, count: number): Promise<vo
 
 /** /dev/ui: make a notebook whose first page holds 2,000 strokes, to check the performance budget by hand. */
 export function TestNotebookButton() {
-  const store = useStore()
+  const store = useOptionalStore()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   return (
     <Button
       busy={busy}
+      disabled={!store}
       onClick={async () => {
+        if (!store) return
         setBusy(true)
         try {
           const { noteId, pageId } = await createNotebook(store, { title: "Test notebook (2,000 strokes)", paper: "lined" })
