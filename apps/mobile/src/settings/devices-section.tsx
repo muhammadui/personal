@@ -1,4 +1,4 @@
-import { relativeTime, summariseUserAgent } from "@personal/client"
+import { deviceKind, relativeTime, summariseUserAgent } from "@personal/client"
 import { Laptop, Smartphone } from "lucide-react-native"
 import { useCallback, useEffect, useState } from "react"
 import { Text, View } from "react-native"
@@ -62,7 +62,7 @@ export function DevicesSection({ now, timeZone }: { now: Date; timeZone: string 
         <List testID="devices">
           {sorted.map((s) => {
             const name = summariseUserAgent(s.userAgent)
-            const mobile = /iPhone|Android|iPad|okhttp|Expo|Darwin/.test(s.userAgent ?? "")
+            const mobile = deviceKind(s.userAgent) === "phone"
             const isThis = s.token === currentToken
             const when = isThis ? "Active now" : `Last active ${relativeTime(new Date(s.updatedAt).toISOString(), now, timeZone).replace(/^Just now$/, "just now")}`
             return (

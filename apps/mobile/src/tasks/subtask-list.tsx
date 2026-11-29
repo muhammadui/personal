@@ -64,6 +64,8 @@ export function SubtaskList({ parent, timeZone }: { parent: Stored<"tasks">; tim
               accessibilityLabel="New subtask"
               placeholder="Subtask"
               placeholderTextColor={t.color.inkFaint}
+      cursorColor={t.color.brandBlue}
+      selectionColor={t.color.brandBlue}
               value={title}
               onChangeText={setTitle}
               returnKeyType="done"

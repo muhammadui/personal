@@ -2,7 +2,7 @@ import { Badge, Button, List, SectionLabel } from "@personal/ui"
 import { Laptop, Smartphone } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { authClient } from "../../lib/auth-client"
-import { relativeTime, summariseUserAgent } from "@personal/client"
+import { deviceKind, relativeTime, summariseUserAgent } from "@personal/client"
 
 type DeviceSession = { token: string; userAgent?: string | null; updatedAt: Date | string; createdAt: Date | string }
 
@@ -50,7 +50,7 @@ export function DevicesSection({ now, timeZone }: { now: Date; timeZone: string 
         <List>
           {sorted.map((s) => {
             const name = summariseUserAgent(s.userAgent)
-            const mobile = /iPhone|Android|iPad/.test(s.userAgent ?? "")
+            const mobile = deviceKind(s.userAgent) === "phone"
             const isThis = s.token === currentToken
             return (
               <div key={s.token} className="task flex-wrap" style={{ minHeight: 64, padding: "12px 16px" }}>

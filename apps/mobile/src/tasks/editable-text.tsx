@@ -31,6 +31,8 @@ export function EditableText({ value, onCommit, label, placeholder, multiline = 
       value={draft}
       placeholder={placeholder}
       placeholderTextColor={t.color.inkFaint}
+      cursorColor={t.color.brandBlue}
+      selectionColor={t.color.brandBlue}
       multiline
       blurOnSubmit={!multiline}
       returnKeyType={multiline ? "default" : "done"}

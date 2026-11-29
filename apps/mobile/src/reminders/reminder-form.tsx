@@ -35,6 +35,7 @@ import { SectionLabel } from "../ui/section-label"
 import { Sheet } from "../ui/sheet"
 import { Switch } from "../ui/switch"
 import { TextField } from "../ui/text-field"
+import { useFocusOnOpen } from "../ui/use-focus-on-open"
 
 type Props = {
   value: ReminderDraft
@@ -54,6 +55,7 @@ export function ReminderForm({ value: d, onChange, timeZone, now, autoFocus = fa
   const t = useTheme()
   const [picker, setPicker] = useState<null | "repeat" | "day" | "every" | "count">(null)
   const set = (patch: Partial<ReminderDraft>) => onChange({ ...d, ...patch })
+  const titleRef = useFocusOnOpen(autoFocus)
   const problem = draftProblem(d, now, timeZone)
   const timeProblem = problem && problem !== TITLE_MISSING ? problem : null
   const fireAt = timeProblem ? null : draftFireAt(d, timeZone)
@@ -65,15 +67,17 @@ export function ReminderForm({ value: d, onChange, timeZone, now, autoFocus = fa
   return (
     <>
       <TextInput
+        ref={titleRef}
         testID="reminder-title"
         accessibilityLabel="What should I remind you about?"
-        autoFocus={autoFocus}
         multiline
         maxLength={500}
         value={d.title}
         onChangeText={(title) => set({ title })}
         placeholder="What should I remind you about?"
         placeholderTextColor={t.color.inkFaint}
+      cursorColor={t.color.brandBlue}
+      selectionColor={t.color.brandBlue}
         style={{ fontFamily: t.type.title3.fontFamily, fontSize: 22, lineHeight: 32, minHeight: 64, color: t.color.ink, padding: 0, textAlignVertical: "top" }}
       />
       <Field label="Details (optional)">

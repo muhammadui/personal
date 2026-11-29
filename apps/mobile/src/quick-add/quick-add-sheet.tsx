@@ -33,6 +33,7 @@ import { SectionLabel } from "../ui/section-label"
 import { SegmentedControl } from "../ui/segmented-control"
 import { Sheet } from "../ui/sheet"
 import { useToast } from "../ui/toast-provider"
+import { useFocusOnOpen } from "../ui/use-focus-on-open"
 
 export type QuickAddKind = "task" | "note" | "reminder"
 
@@ -70,6 +71,7 @@ export function QuickAddSheet({ open, initialKind, onClose }: Props) {
   const [picker, setPicker] = useState<null | "repeat" | "priority">(null)
   const [draft, setDraft] = useState<ReminderDraft>(() => newDraft(new Date(), timeZone))
   const [busy, setBusy] = useState(false)
+  const inputRef = useFocusOnOpen(open && kind !== "reminder")
 
   const now = new Date()
   const parsed = text.trim() ? parseQuickAdd(text, now, timeZone) : null
@@ -125,9 +127,9 @@ export function QuickAddSheet({ open, initialKind, onClose }: Props) {
         ) : (
           <View style={{ gap: 8 }}>
             <TextInput
+              ref={inputRef}
               testID="quick-add-input"
               accessibilityLabel={kind === "task" ? "What do you need to do?" : "Start your note"}
-              autoFocus
               multiline
               value={text}
               onChangeText={setText}
@@ -136,6 +138,8 @@ export function QuickAddSheet({ open, initialKind, onClose }: Props) {
               returnKeyType={kind === "task" ? "done" : "default"}
               placeholder={kind === "task" ? "Call mum tomorrow 6pm" : "Start writing"}
               placeholderTextColor={t.color.inkFaint}
+      cursorColor={t.color.brandBlue}
+      selectionColor={t.color.brandBlue}
               style={{ fontFamily: t.type.title3.fontFamily, fontSize: 22, lineHeight: 32, minHeight: 64, color: t.color.ink, padding: 0, textAlignVertical: "top" }}
             />
             {kind === "task" ? (

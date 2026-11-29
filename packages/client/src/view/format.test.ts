@@ -13,6 +13,7 @@ import {
   editedOnLabel,
   snippet,
   summariseUserAgent,
+  deviceKind,
   timeLabel,
   toInputValues,
 } from "./format"
@@ -138,5 +139,14 @@ describe("note text", () => {
   it("builds a one-line snippet from the rest", () => {
     expect(snippet("Shopping list\nmilk\n\neggs")).toBe("milk eggs")
     expect(snippet("Only a title")).toBe("")
+  })
+})
+
+describe("phone app user agents", () => {
+  it("names the Personal app and picks the phone icon", () => {
+    expect(summariseUserAgent("okhttp/4.9.2")).toBe("Personal app on Android")
+    expect(summariseUserAgent("Personal/1 CFNetwork/3826.500.111 Darwin/25.0.0")).toBe("Personal app on iPhone")
+    expect(deviceKind("okhttp/4.9.2")).toBe("phone")
+    expect(deviceKind("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15")).toBe("computer")
   })
 })

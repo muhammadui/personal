@@ -11,6 +11,8 @@ export function TextField({ invalid = false, style, onFocus, onBlur, ...rest }: 
   return (
     <TextInput
       placeholderTextColor={t.color.inkFaint}
+      cursorColor={t.color.brandBlue}
+      selectionColor={t.color.brandBlue}
       onFocus={(e) => {
         setFocused(true)
         onFocus?.(e)

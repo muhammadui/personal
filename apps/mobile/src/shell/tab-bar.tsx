@@ -22,11 +22,11 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const t = useTheme()
   const insets = useSafeAreaInsets()
   const { openQuickAdd } = useQuickAdd()
-  const tab = (index: number) => {
+  const tab = (name: string) => {
+    const index = state.routes.findIndex((r) => r.name === name)
     const route = state.routes[index]
-    if (!route) return null
-    const meta = TABS[route.name]
-    if (!meta) return null
+    const meta = TABS[name]
+    if (!route || !meta) return null
     const active = state.index === index
     const color = active ? t.color.textAccent : t.color.inkMuted
     return (
@@ -61,8 +61,8 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         borderTopColor: t.color.line,
       }}
     >
-      {tab(0)}
-      {tab(1)}
+      {tab("today")}
+      {tab("notes")}
       <PressScale
         accessibilityRole="button"
         accessibilityLabel="Quick add"
@@ -76,8 +76,8 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
       >
         <Plus size={26} strokeWidth={2.6} color={t.color.inkOnBrand} />
       </PressScale>
-      {tab(2)}
-      {tab(3)}
+      {tab("upcoming")}
+      {tab("search")}
     </View>
   )
 }

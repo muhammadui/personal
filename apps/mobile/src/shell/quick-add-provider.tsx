@@ -5,8 +5,8 @@ type Ctx = { openQuickAdd: (kind?: QuickAddKind) => void }
 
 const QuickAddContext = createContext<Ctx | null>(null)
 
-/** Owns the quick add sheet (PhoneCapture) so the FAB and other screens can open it. */
-export function QuickAddProvider({ children }: { children: ReactNode }) {
+/** Owns the quick add sheet (PhoneCapture) so the FAB and other screens can open it. `enabled` once signed in. */
+export function QuickAddProvider({ children, enabled }: { children: ReactNode; enabled: boolean }) {
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<QuickAddKind>("task")
   // A new key each time it opens, so an untouched reminder time follows the clock.
@@ -20,7 +20,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   return (
     <QuickAddContext.Provider value={value}>
       {children}
-      <QuickAddSheet key={session} open={open} initialKind={kind} onClose={() => setOpen(false)} />
+      {enabled ? <QuickAddSheet key={session} open={open} initialKind={kind} onClose={() => setOpen(false)} /> : null}
     </QuickAddContext.Provider>
   )
 }

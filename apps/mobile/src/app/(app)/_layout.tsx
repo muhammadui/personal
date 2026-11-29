@@ -1,6 +1,6 @@
 import { Stack } from "expo-router"
-import { useEffect, useMemo, useState } from "react"
-import { ActivityIndicator, View } from "react-native"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { ActivityIndicator, StyleSheet, View } from "react-native"
 import { AuthScreen } from "../../screens/auth/auth-screen"
 import { UnsafeScreen } from "../../screens/unsafe-screen"
 import { VerifyScreen } from "../../screens/verify-screen"
@@ -11,6 +11,9 @@ import { ThemeSync } from "../../shell/theme-sync"
 import { useTheme } from "../../theme/use-theme"
 import { ToastProvider } from "../../ui/toast-provider"
 
+/** Screens that need the signed-in session. The navigator always stays mounted; these are guarded. */
+const SIGNED_IN = ["(tabs)", "task/[id]", "lists/index", "lists/[id]", "note/[id]", "reminders", "trash", "settings"]
+
 /**
  * Every signed-in screen sits under this layout: storage check, then sign-in (or the email code
  * after sign-up), then the app with its toast, quick add sheet and theme.
@@ -19,28 +22,28 @@ export default function AppLayout() {
   const t = useTheme()
   const { state, startSession } = useSessionContext()
   const [overlay, setOverlay] = useState<"verify" | "sign-in" | null>(null)
-  const justSignedUp = state.status === "ready" && state.justSignedUp
+  const ready = state.status === "ready"
+  const justSignedUp = ready && state.justSignedUp
   const prompts = useMemo(() => ({ openVerify: () => setOverlay("verify"), openSignIn: () => setOverlay("sign-in") }), [])
 
   useEffect(() => {
     if (justSignedUp) setOverlay("verify")
   }, [justSignedUp])
 
+  let gate: ReactNode = null
   if (state.status === "checking") {
-    return (
+    gate = (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.color.canvas }}>
         <ActivityIndicator color={t.color.brandBlue} accessibilityLabel="Loading" />
       </View>
     )
-  }
-  if (state.status === "unsafe") return <UnsafeScreen />
-  if (state.status === "signed-out") return <AuthScreen onSignedIn={(user, opts) => startSession(user, opts)} />
-  const { user } = state.session
-  if (overlay === "verify" && !user.emailVerified) return <VerifyScreen onClose={() => setOverlay(null)} />
-  if (overlay === "sign-in") {
-    return (
+  } else if (state.status === "unsafe") gate = <UnsafeScreen />
+  else if (state.status === "signed-out") gate = <AuthScreen onSignedIn={(user, opts) => startSession(user, opts)} />
+  else if (overlay === "verify" && !state.session.user.emailVerified) gate = <VerifyScreen onClose={() => setOverlay(null)} />
+  else if (overlay === "sign-in") {
+    gate = (
       <AuthScreen
-        initialEmail={user.email}
+        initialEmail={state.session.user.email}
         onCancel={() => setOverlay(null)}
         onSignedIn={async (u) => {
           setOverlay(null)
@@ -53,9 +56,16 @@ export default function AppLayout() {
   return (
     <AppPromptsProvider value={prompts}>
       <ToastProvider>
-        <QuickAddProvider>
-          <ThemeSync />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.color.canvas } }} />
+        <QuickAddProvider enabled={ready}>
+          {ready ? <ThemeSync /> : null}
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.color.canvas } }}>
+            <Stack.Protected guard={ready}>
+              {SIGNED_IN.map((name) => (
+                <Stack.Screen key={name} name={name} />
+              ))}
+            </Stack.Protected>
+          </Stack>
+          {gate ? <View style={[StyleSheet.absoluteFill, { backgroundColor: t.color.canvas }]}>{gate}</View> : null}
         </QuickAddProvider>
       </ToastProvider>
     </AppPromptsProvider>
