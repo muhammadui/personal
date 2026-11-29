@@ -1,5 +1,6 @@
-import { ShapeCache, paperGeometry, pageSizeOf, type CachedStroke, type PageRenderModel, type RenderStroke, type Shape, type Stored } from "@personal/client"
+import { ShapeCache, pageRenderModel, paperGeometry, pageSizeOf, type CachedStroke, type PageRenderModel, type RenderStroke, type Shape, type Stored } from "@personal/client"
 import { UNITS_PER_PT } from "@personal/core"
+import type * as Y from "yjs"
 import { inkFill, isDarkTheme, tokenReader } from "./ink-colours"
 
 /**
@@ -35,6 +36,20 @@ export class PageRenderer {
   /** Keys drawn by the last full or incremental pass, in z-order, with their versions. */
   private drawn: { key: string; version: number }[] = []
   private drawnSig = ""
+  private model: PageRenderModel | null = null
+  /** Set by the doc's update listener (see rendererFor). */
+  modelDirty = true
+  /** Geometry of the last draw, in z-order (the eraser hit-tests against it). */
+  lastShapes: CachedStroke[] = []
+
+  /** The page's render model, decoded again only after the doc changed. */
+  modelOf(doc: Y.Doc): PageRenderModel {
+    if (this.modelDirty || !this.model) {
+      this.model = pageRenderModel(doc)
+      this.modelDirty = false
+    }
+    return this.model
+  }
 
   /** Cached geometry for every stroke of the model, in z-order. */
   shapes(model: PageRenderModel): CachedStroke[] {
@@ -60,6 +75,7 @@ export class PageRenderer {
   draw(ctx: CanvasRenderingContext2D, page: PageLike, model: PageRenderModel, scale: number, overrides?: Overrides): DrawStats {
     const t0 = performance.now()
     const shapes = this.shapes(model)
+    this.lastShapes = shapes
     const sig = `${scale}|${page.paper}|${page.paper_spacing_pt ?? ""}|${page.paper_colour ?? ""}|${isDarkTheme()}`
     const token = tokenReader()
     const dark = isDarkTheme()
@@ -97,11 +113,35 @@ export class PageRenderer {
     return { strokes: shapes.length, cuts, ms: performance.now() - t0 }
   }
 
+  /** Compute geometry and paths ahead of time (a preloaded neighbour page), without drawing. */
+  warm(model: PageRenderModel): void {
+    for (const s of this.shapes(model)) this.pathFor(s)
+  }
+
   /** Forget what was drawn, so the next draw is a full one (canvas resized or cleared). */
   invalidate(): void {
     this.drawn = []
     this.drawnSig = ""
   }
+}
+
+const renderers = new WeakMap<object, PageRenderer>()
+
+/**
+ * One renderer (geometry and Path2D caches) per open page doc, kept while the doc is open, so
+ * flipping back to a page does not recompute its outlines.
+ */
+export function rendererFor(doc: Y.Doc): PageRenderer {
+  let r = renderers.get(doc)
+  if (!r) {
+    const made = new PageRenderer()
+    doc.on("update", () => {
+      made.modelDirty = true
+    })
+    renderers.set(doc, made)
+    r = made
+  }
+  return r
 }
 
 /** Paper colour and lines. `scale` = device pixels per point. */

@@ -1,6 +1,7 @@
 import { compactPageDoc, createPageUndoManager, openPageDoc, type OpenDoc, type Store } from "@personal/client"
 import { useEffect, useRef, useState } from "react"
 import type * as Y from "yjs"
+import { rendererFor } from "./page-renderer"
 
 type Entry = { open: OpenDoc; ready: boolean; failed: boolean; undo: Y.UndoManager }
 
@@ -31,6 +32,11 @@ export function usePageDocs(store: Store, pageIds: readonly string[], currentId:
         () => {
           entry.ready = true
           setTick((t) => t + 1)
+          // A preloaded neighbour: compute its outlines while idle, so flipping to it only fills.
+          if (id !== currentId)
+            idle(() => {
+              if (map.get(id) === entry) rendererFor(open.doc).warm(rendererFor(open.doc).modelOf(open.doc))
+            })
         },
         (e: unknown) => {
           console.error("Could not open page", e)
@@ -45,6 +51,8 @@ export function usePageDocs(store: Store, pageIds: readonly string[], currentId:
       map.delete(id)
       release(store, id, entry, key)
     }
+    // currentId is read only to skip warming the page about to be drawn anyway.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, wantedKey, key])
 
   useEffect(() => {
@@ -63,6 +71,12 @@ export function usePageDocs(store: Store, pageIds: readonly string[], currentId:
     /** Resolves when every edit made so far on every open page is saved. */
     flush: () => Promise.all([...entries.current.values()].map((e) => e.open.saved())).then(() => undefined),
   }
+}
+
+function idle(fn: () => void) {
+  const ric = (window as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
+  if (ric) ric(fn, { timeout: 1500 })
+  else setTimeout(fn, 200)
 }
 
 function release(store: Store, id: string, entry: Entry, key: CryptoKey | undefined) {

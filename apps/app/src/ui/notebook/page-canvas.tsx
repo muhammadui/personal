@@ -7,7 +7,6 @@ import {
   addStroke,
   PalmRejection,
   PAGE_LOCAL,
-  pageRenderModel,
   pageSizeOf,
   StrokeCapture,
   strokeLook,
@@ -23,7 +22,7 @@ import { UNITS_PER_PT } from "@personal/core"
 import { useEffect, useRef, useState } from "react"
 import type * as Y from "yjs"
 import { inkFill, isDarkTheme, tokenReader } from "./ink-colours"
-import { PageRenderer, shapePath, type DrawStats, type Overrides, type PageLike } from "./page-renderer"
+import { PageRenderer, rendererFor, shapePath, type DrawStats, type Overrides, type PageLike } from "./page-renderer"
 import type { PenState } from "./pen-settings"
 
 type XY = { x: number; y: number }
@@ -66,7 +65,6 @@ export function PageCanvas({ doc, page, pen, label, readOnly = false, onError, o
     renderer: new PageRenderer(),
     model: null as PageRenderModel | null,
     shapes: [] as CachedStroke[],
-    dirty: true,
     frame: 0,
     cssW: 0,
     dpr: 1,
@@ -75,15 +73,20 @@ export function PageCanvas({ doc, page, pen, label, readOnly = false, onError, o
     erasing: null as { path: XY[]; touched: Set<string>; radius: number } | null,
     hover: null as XY | null,
     resize: null as (() => void) | null,
+    mountedAt: 0,
+    firstPaint: false,
     props: { doc, page, pen, readOnly, onError, onDrawn },
   })
   st.current.props = { doc, page, pen, readOnly, onError, onDrawn }
 
   useEffect(() => {
     const s = st.current
-    s.renderer = new PageRenderer()
-    s.dirty = true
+    s.renderer = rendererFor(doc)
+    s.renderer.invalidate()
     s.model = null
+    // The doc is loaded when this runs: first paint is measured from here (plan section 11).
+    s.mountedAt = performance.now()
+    s.firstPaint = false
 
     const scale = () => (s.cssW * s.dpr) / pageSizeOf(s.props.page).width_pt
 
@@ -121,10 +124,7 @@ export function PageCanvas({ doc, page, pen, label, readOnly = false, onError, o
       const canvas = baseRef.current
       const ctx = canvas?.getContext("2d")
       if (!canvas || !ctx || s.cssW === 0) return
-      if (s.dirty || !s.model) {
-        s.model = pageRenderModel(s.props.doc)
-        s.dirty = false
-      }
+      s.model = s.renderer.modelOf(s.props.doc)
       let overrides: Overrides | undefined
       if (s.erasing && s.erasing.touched.size) {
         overrides = new Map()
@@ -136,8 +136,13 @@ export function PageCanvas({ doc, page, pen, label, readOnly = false, onError, o
         }
       }
       const stats = s.renderer.draw(ctx, s.props.page, s.model, scale(), overrides)
-      s.shapes = s.renderer.shapes(s.model)
+      s.shapes = s.renderer.lastShapes
       wrap.current?.setAttribute("data-strokes", String(stats.strokes))
+      wrap.current?.setAttribute("data-draw-ms", stats.ms.toFixed(1))
+      if (!s.firstPaint) {
+        s.firstPaint = true
+        wrap.current?.setAttribute("data-first-paint-ms", (performance.now() - s.mountedAt).toFixed(1))
+      }
       wrap.current?.setAttribute("data-cuts", String(stats.cuts))
       drawLive()
       s.props.onDrawn?.(stats)
@@ -146,10 +151,7 @@ export function PageCanvas({ doc, page, pen, label, readOnly = false, onError, o
       if (!s.frame) s.frame = requestAnimationFrame(render)
     }
 
-    const onUpdate = () => {
-      s.dirty = true
-      request()
-    }
+    const onUpdate = () => request()
     doc.on("update", onUpdate)
 
     const resize = () => {
