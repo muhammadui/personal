@@ -42,7 +42,8 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
   - fonts bundled (Plus Jakarta Sans, JetBrains Mono);
   - Android and iOS builds run on the emulator and simulator.
 - [x] **N-B2 Sign-in and sync:** sign-up, sign-in and the email codes, using the same device-side Argon2id prehash. Session stored in the phone's secure storage. Sync runs through the shared engine.
-- [ ] **N-B3 Screens:** Today, Upcoming, Lists, task sheet, quick add, Notes list, Search, Settings, Reminders, Trash. Match `docs/design/screens/` adapted to native components.
+- [x] **N-B3 Screens:** Today, Upcoming, Lists, task sheet, quick add, Notes list, Search, Settings, Reminders, Trash. Match `docs/design/screens/` adapted to native components.
+  - Built on the shared selectors and actions in `packages/client` (screen-queries, screen-actions, view helpers); opening a note shows "Editor coming next" until N-B4. Checked on the Android emulator (Pixel_10_Pro AVD, light and dark).
 - [ ] **N-B4 Note editor:**
   - the existing TipTap + Yjs editor inside a native WebView;
   - the Y.Doc lives in the shared store, and updates cross the bridge as bytes;
