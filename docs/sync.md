@@ -89,7 +89,7 @@ A newer build may sync tables or fields an older build does not know (e.g. `note
 - `Store.applyRemote` never throws for a pulled row whose table this build does not sync (or has no Dexie table for). The row goes into the device-only Dexie table `unknown_records` (key `[table+id]`; `data`, `fieldHlc`, `serverVersion`), merged per field like any row, and the cursor still advances.
 - When the store opens (`openUserStore`), rows in `unknown_records` whose table this build now knows are merged into their table with the normal per-field rule and deleted, in one transaction. Rows for tables still unknown stay.
 - Pulled rows are not schema-validated on the device (the server validated them), so unknown fields such as `kind` are stored as they are.
-- A note whose `kind` is set to anything other than `"text"` opens read-only with "Update the app to open this note."
+- A note whose `kind` the app cannot open yet opens read-only with "Update the app to open this note." (`isOpenableNote(note, kinds)`: the web app opens `text`, `notebook` and `whiteboard`; the phone app opens `text` only until its canvas lands.)
 
 ### Triggers
 - On app start, on regaining network (`online` event), on window focus, on WebSocket poke, after every local write (debounced 500 ms).

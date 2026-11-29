@@ -45,7 +45,7 @@ export async function notebookPdf(store: Store, note: Stored<"notes">, key?: Cry
 }
 
 export function pdfFileName(title: string): string {
-  const base = (title || "Notebook").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "Notebook"
+  const base = (title || "Notebook").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Notebook"
   return `${base}.pdf`
 }
 
