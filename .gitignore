@@ -21,3 +21,7 @@ test-results/
 # Tauri desktop shell build output
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+
+# Phone editor page (N-B4): built from apps/app, bundled into the phone app
+apps/app/native-editor-dist/
+apps/mobile/src/editor/generated/editor-page.js

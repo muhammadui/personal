@@ -1,4 +1,4 @@
-import { deleteLocalData, openUserStore, startMaintenance, SyncEngine, type Store, type SyncStatus } from "@personal/client"
+import { deleteLocalData, forgetUnlockedKeysWhenHidden, openUserStore, startMaintenance, SyncEngine, type Store, type SyncStatus } from "@personal/client"
 import * as Network from "expo-network"
 import * as SecureStore from "expo-secure-store"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
@@ -37,6 +37,8 @@ const SessionContext = createContext<Ctx | null>(null)
 
 /** One environment for the app's lifetime: online/offline and foreground/background. */
 const environment = createPhoneEnvironment(AppState, Network)
+// Keys of unlocked notes are forgotten when the app goes to the background, as on the web.
+forgetUnlockedKeysWhenHidden(environment)
 
 async function readLastUser(): Promise<AuthUser | null> {
   try {

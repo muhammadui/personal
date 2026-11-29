@@ -31,10 +31,12 @@ type Props = {
   timeZone: string
   initial: DueValue
   onSave: (value: DueValue) => void
+  /** "reminder": a note's reminder (web DueSheet mode="reminder"): always a time, no due-only dates, no "remind me" choices. */
+  mode?: "task" | "reminder"
 }
 
-/** PhoneDatePicker for a task: presets, month grid, time chips, reminder chips, a plain summary and Save. */
-export function DueSheet({ open, onClose, timeZone, initial, onSave }: Props) {
+/** PhoneDatePicker for a task (presets, month grid, time chips, reminder chips, a plain summary and Save), or for a note's reminder. */
+export function DueSheet({ open, onClose, timeZone, initial, onSave, mode = "task" }: Props) {
   const t = useTheme()
   const { settings } = useSettings()
   /** Settings → Default reminder time: used whenever a picked date needs a time. */
@@ -42,23 +44,24 @@ export function DueSheet({ open, onClose, timeZone, initial, onSave }: Props) {
   const now = new Date()
   const today = todayYmd(now, timeZone)
   const start = initial.dueAt ? fromUtcIso(initial.dueAt, timeZone) : null
-  const [date, setDate] = useState<Ymd | null>(start?.date ?? null)
-  const [time, setTime] = useState<ClockTime | null>(start && initial.hasTime ? start.time : null)
+  const reminderOnly = mode === "reminder"
+  const [date, setDate] = useState<Ymd | null>(start?.date ?? (reminderOnly ? today : null))
+  const [time, setTime] = useState<ClockTime | null>(start && (initial.hasTime || reminderOnly) ? start.time : reminderOnly ? dflt : null)
   const [custom, setCustom] = useState(false)
   const [reminder, setReminder] = useState<ReminderChoice>(initial.reminder)
   const [preset, setPreset] = useState<string | null>(null)
 
   const presets = duePresets(now, timeZone, dflt)
   const dueAt = date ? toUtcIso(date, time, timeZone) : null
-  const effective: ReminderChoice = !dueAt || !time ? "none" : reminder
+  const effective: ReminderChoice = reminderOnly ? "at" : !dueAt || !time ? "none" : reminder
   const isPresetTime = (x: ClockTime) => !custom && time !== null && time.hour === x.hour && time.minute === x.minute
-  const summary = dueSummary({ mode: "task", dueAt, time, reminder: effective, now, timeZone })
+  const summary = dueSummary({ mode, dueAt, time, reminder: effective, now, timeZone })
 
   return (
-    <Sheet open={open} onClose={onClose} label="Due and reminder" testID="due-sheet">
+    <Sheet open={open} onClose={onClose} label={reminderOnly ? "Remind me" : "Due and reminder"} testID="due-sheet">
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text accessibilityRole="header" style={[t.type.title3, { color: t.color.ink }]}>
-          Due and reminder
+          {reminderOnly ? "Remind me" : "Due and reminder"}
         </Text>
         <Button
           label="Clear"
@@ -96,6 +99,7 @@ export function DueSheet({ open, onClose, timeZone, initial, onSave }: Props) {
       <View style={{ gap: 8 }}>
         <SectionLabel>Time</SectionLabel>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {reminderOnly ? null : (
           <Chip
             label="No time"
             on={time === null}
@@ -105,6 +109,7 @@ export function DueSheet({ open, onClose, timeZone, initial, onSave }: Props) {
               setPreset(null)
             }}
           />
+          )}
           {TIME_CHOICES.map((x) => (
             <Chip
               key={x.hour}
@@ -131,7 +136,7 @@ export function DueSheet({ open, onClose, timeZone, initial, onSave }: Props) {
         </View>
         {custom ? <TimeField label="Time" testID="due-custom-time" value={time} onChange={setTime} /> : null}
       </View>
-      {time && dueAt ? (
+      {!reminderOnly && time && dueAt ? (
         <View style={{ gap: 8 }}>
           <SectionLabel>Remind me</SectionLabel>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -149,8 +154,9 @@ export function DueSheet({ open, onClose, timeZone, initial, onSave }: Props) {
         label="Save"
         testID="due-save"
         size="xl"
+        disabled={reminderOnly && (!dueAt || !time)}
         onPress={() => {
-          onSave({ dueAt, hasTime: time !== null, reminder: effective })
+          onSave({ dueAt, hasTime: reminderOnly || time !== null, reminder: effective })
           onClose()
         }}
       />

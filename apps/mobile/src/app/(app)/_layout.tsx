@@ -1,6 +1,7 @@
 import { Stack } from "expo-router"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ActivityIndicator, StyleSheet, View } from "react-native"
+import { ReminderOpener } from "../../reminders/reminder-opener"
 import { AuthScreen } from "../../screens/auth/auth-screen"
 import { UnsafeScreen } from "../../screens/unsafe-screen"
 import { VerifyScreen } from "../../screens/verify-screen"
@@ -58,6 +59,7 @@ export default function AppLayout() {
       <ToastProvider>
         <QuickAddProvider enabled={ready}>
           {ready ? <ThemeSync /> : null}
+          {ready ? <ReminderOpener /> : null}
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.color.canvas } }}>
             <Stack.Protected guard={ready}>
               {SIGNED_IN.map((name) => (

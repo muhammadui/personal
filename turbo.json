@@ -1,9 +1,37 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
-    "dev": { "cache": false, "persistent": true },
-    "test": { "dependsOn": [], "outputs": [], "env": ["DATABASE_URL", "TEST_DATABASE_URL", "TEST_DATABASE_ADMIN_URL"] },
-    "typecheck": { "outputs": [] }
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "test": {
+      "dependsOn": [],
+      "outputs": [],
+      "env": [
+        "DATABASE_URL",
+        "TEST_DATABASE_URL",
+        "TEST_DATABASE_ADMIN_URL"
+      ]
+    },
+    "typecheck": {
+      "outputs": []
+    },
+    "mobile#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "src/editor/generated/editor-page.js"
+      ]
+    }
   }
 }

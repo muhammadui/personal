@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from "expo-router"
-import { NotePlaceholderScreen } from "../../../screens/note-placeholder-screen"
+import { NoteScreen } from "../../../screens/note-screen"
 
-export default function NotePlaceholderRoute() {
+export default function NoteRoute() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  return <NotePlaceholderScreen key={id} noteId={id} />
+  return <NoteScreen key={id} noteId={id} />
 }

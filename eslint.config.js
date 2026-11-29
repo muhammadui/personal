@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks"
 import globals from "globals"
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/.wrangler/**", "**/node_modules/**", "**/coverage/**", "**/*.d.ts", "**/dev-dist/**", ".claude/**", "**/target/**", "**/src-tauri/gen/**", "apps/mobile/ios/**", "apps/mobile/android/**", "apps/mobile/.expo/**"] },
+  { ignores: ["**/dist/**", "**/.wrangler/**", "**/node_modules/**", "**/coverage/**", "**/*.d.ts", "**/dev-dist/**", ".claude/**", "**/target/**", "**/src-tauri/gen/**", "apps/mobile/ios/**", "apps/mobile/android/**", "apps/mobile/.expo/**", "**/native-editor-dist/**", "apps/mobile/src/editor/generated/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
