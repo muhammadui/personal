@@ -1,5 +1,5 @@
 import { relativeTime, restoreTrashItem, trashItems, type TrashItem } from "@personal/client"
-import { FileText, Folder, Info, ListTodo, RotateCcw, SquareCheck, Trash2 } from "lucide-react-native"
+import { BookOpen, FileText, Folder, Info, ListTodo, RotateCcw, SquareCheck, Trash2 } from "lucide-react-native"
 import { Text, View } from "react-native"
 import { useNow, useTimeZone } from "../data/screen-hooks"
 import { useLiveQuery } from "../data/use-live-query"
@@ -14,7 +14,7 @@ import { List } from "../ui/list"
 import { Screen } from "../ui/screen"
 import { useToast } from "../ui/toast-provider"
 
-const KIND = { task: "Task", note: "Note", list: "List", folder: "Folder" } as const
+const KIND = { task: "Task", note: "Note", list: "List", folder: "Folder", page: "Page" } as const
 const lower = (rel: string) => (rel === "Just now" || rel === "Yesterday" ? rel.toLowerCase() : rel)
 
 /** PhoneTrash. Items are purged by the server after 30 days; there is no manual "empty" (as on the web). */
@@ -32,7 +32,7 @@ export function TrashScreen() {
   }
   const icon = (kind: TrashItem["kind"]) => {
     const p = { size: 18, strokeWidth: 2, color: t.color.inkMuted } as const
-    return kind === "note" ? <FileText {...p} /> : kind === "task" ? <SquareCheck {...p} /> : kind === "folder" ? <Folder {...p} /> : <ListTodo {...p} />
+    return kind === "note" ? <FileText {...p} /> : kind === "page" ? <BookOpen {...p} /> : kind === "task" ? <SquareCheck {...p} /> : kind === "folder" ? <Folder {...p} /> : <ListTodo {...p} />
   }
 
   return (

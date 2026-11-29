@@ -1,6 +1,6 @@
 import { Button, Chip, EmptyState, IconButton, List, SectionLabel } from "@personal/ui"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router"
-import { ChevronLeft, FileText, Folder, FolderPlus, Hash, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react"
+import { ChevronLeft, FileText, Folder, FolderPlus, Hash, MoreHorizontal, NotebookPen, Plus, Search, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { addNote, filterNotes, folderPath, noteFolderLabel, notesInFolder, notesList, notesWithTag, openTasksWithTag, type Stored } from "@personal/client"
 import { useStore } from "../data/session"
@@ -13,6 +13,7 @@ import { useFolders } from "../ui/hooks/use-folders"
 import { useNow } from "../ui/hooks/use-now"
 import { useNoteTags, useTags } from "../ui/hooks/use-tags"
 import { useTimeZone } from "../ui/hooks/use-time-zone"
+import { NewNotebookSheet } from "../ui/notebook/new-notebook-sheet"
 import { NoteGridCard } from "../ui/notes/note-grid-card"
 import { NoteListRow } from "../ui/notes/note-list-row"
 import { PageHeader } from "../ui/page-header"
@@ -35,6 +36,7 @@ export function NotesPage() {
   const [query, setQuery] = useState("")
   const [pinnedOnly, setPinnedOnly] = useState(false)
   const [newFolder, setNewFolder] = useState(false)
+  const [newNotebook, setNewNotebook] = useState(false)
   const [menu, setMenu] = useState(false)
   const { tree, folders, loaded: foldersLoaded } = useFolders()
   const { tags, loaded: tagsLoaded } = useTags()
@@ -152,9 +154,16 @@ export function NotesPage() {
             ) : null}
             {!tag ? (
               <>
+                <IconButton large label="New notebook" className="md:hidden" onClick={() => setNewNotebook(true)}>
+                  <NotebookPen size={20} strokeWidth={2} aria-hidden />
+                </IconButton>
                 <IconButton large label="New note" className="md:hidden" onClick={() => void create()}>
                   <Plus size={20} strokeWidth={2} aria-hidden />
                 </IconButton>
+                <Button className="hidden md:inline-flex" onClick={() => setNewNotebook(true)}>
+                  <NotebookPen size={16} strokeWidth={2} aria-hidden />
+                  New notebook
+                </Button>
                 <Button variant="primary" className="hidden md:inline-flex" onClick={() => void create()}>
                   <Plus size={16} strokeWidth={2} aria-hidden />
                   New note
@@ -274,6 +283,7 @@ export function NotesPage() {
         </>
       ) : null}
 
+      <NewNotebookSheet open={newNotebook} onClose={() => setNewNotebook(false)} folderId={folder?.id ?? null} onCreated={(id) => void navigate({ to: "/notes/$noteId", params: { noteId: id } })} />
       {newFolder ? <FolderSheet open onClose={() => setNewFolder(false)} parent={folder} onCreated={openFolder} /> : null}
       {folder ? <FolderActions open={menu} onClose={() => setMenu(false)} folder={folder} onCreated={openFolder} onDeleted={backToParent} /> : null}
       {tag ? <TagActions key={tag.id} open={menu} onClose={() => setMenu(false)} tag={tag} onDeleted={() => void navigate({ to: "/notes" })} /> : null}

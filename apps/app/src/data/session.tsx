@@ -125,6 +125,12 @@ export function useStore(): Store {
   return useSession().store
 }
 
+/** The store when signed in, else null (pages that also render without a session, like /dev/ui in tests). */
+export function useOptionalStore(): Store | null {
+  const ctx = useContext(SessionContext)
+  return ctx?.state.status === "ready" ? ctx.state.session.store : null
+}
+
 export function useSyncStatus(): SyncStatus {
   const { engine } = useSession()
   return useSyncExternalStore(engine.subscribe, engine.getStatus, engine.getStatus)

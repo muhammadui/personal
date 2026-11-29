@@ -1,7 +1,7 @@
 import { newId, serializeHlc, SYNCED_TABLES, type RecordState, type SyncedTable } from "@personal/core"
 import { afterEach, describe, expect, it } from "vitest"
 import { PersonalDb, deleteLocalData } from "../data/db"
-import { isOpenableNote } from "../data/note-kind"
+import { isOpenableNote, WEB_NOTE_KINDS } from "../data/note-kind"
 import { openUserStore } from "../data/open-store"
 import { Store } from "../data/store"
 import { SyncEngine } from "./engine"
@@ -146,11 +146,19 @@ describe("forward compatibility (unknown tables and note kinds)", () => {
     expect(await a.db.unknown_records.count()).toBe(0)
   })
 
-  it("only text notes (kind absent or 'text') open in this build", () => {
+  it("by default only text notes (kind absent or 'text') open (the phone app, until its canvas lands)", () => {
     expect(isOpenableNote({ title: "x" })).toBe(true)
     expect(isOpenableNote({ kind: "text" })).toBe(true)
     expect(isOpenableNote({ kind: null })).toBe(true)
     expect(isOpenableNote({ kind: "notebook" })).toBe(false)
     expect(isOpenableNote({ kind: 3 })).toBe(false)
+  })
+
+  it("the web app also opens notebooks and whiteboards, but not kinds from a newer build", () => {
+    expect(isOpenableNote({ kind: "notebook" }, WEB_NOTE_KINDS)).toBe(true)
+    expect(isOpenableNote({ kind: "whiteboard" }, WEB_NOTE_KINDS)).toBe(true)
+    expect(isOpenableNote({ title: "x" }, WEB_NOTE_KINDS)).toBe(true)
+    expect(isOpenableNote({ kind: "mindmap" }, WEB_NOTE_KINDS)).toBe(false)
+    expect(isOpenableNote({ kind: 3 }, WEB_NOTE_KINDS)).toBe(false)
   })
 })

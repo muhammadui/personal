@@ -1,5 +1,5 @@
 import { Banner, Button, EmptyState, List } from "@personal/ui"
-import { FileText, Folder, Info, ListTodo, RotateCcw, SquareCheck, Trash2 } from "lucide-react"
+import { BookOpen, FileText, Folder, Info, ListTodo, RotateCcw, SquareCheck, Trash2 } from "lucide-react"
 import { restoreTrashItem, trashItems, type TrashItem as Item } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
@@ -27,7 +27,7 @@ export function TrashPage() {
     showToast({ message: `Restored “${item.title}”` })
   }
 
-  const kindLabel = { task: "Task", note: "Note", list: "List", folder: "Folder" }
+  const kindLabel = { task: "Task", note: "Note", list: "List", folder: "Folder", page: "Page" }
 
   return (
     <>
@@ -48,6 +48,8 @@ export function TrashPage() {
               <span className="tile" style={{ color: "var(--ink-muted)" }}>
                 {item.kind === "note" ? (
                   <FileText size={18} strokeWidth={2} aria-hidden />
+                ) : item.kind === "page" ? (
+                  <BookOpen size={18} strokeWidth={2} aria-hidden />
                 ) : item.kind === "task" ? (
                   <SquareCheck size={18} strokeWidth={2} aria-hidden />
                 ) : item.kind === "folder" ? (

@@ -66,6 +66,7 @@ export async function deleteTask(store: Store, task: Stored<"tasks">): Promise<v
 export async function restoreTrashItem(store: Store, item: Pick<TrashItem, "id" | "kind">): Promise<void> {
   if (item.kind === "list") await restoreList(store, item.id)
   else if (item.kind === "folder") await restoreFolder(store, item.id)
+  else if (item.kind === "page") await store.restore("note_pages", item.id)
   else await store.restore(item.kind === "task" ? "tasks" : "notes", item.id)
 }
 

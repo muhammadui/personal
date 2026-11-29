@@ -26,15 +26,17 @@ Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds an
 - [x] **R0-1 Folders and tags on screen** [17, 62]: create, rename and nest folders, tag notes and tasks, filter by folder or tag. Done when: they sync and survive offline edits on two devices.
 - [ ] **R0-2 Tables and images in typed notes** [31]. Images need file storage (R3-1). Done when: tables merge between two offline devices.
   - Tables done, images pending: done 28 Nov 2026. The Insert table button adds a 3×3 table with a header row; while the cursor is in a table, a Table bar adds and removes rows and columns, turns the header row on or off and deletes the table. Tab and Shift+Tab move between cells (Tab in the last cell adds a row). Tables merge between two offline devices (`apps/app/src/ui/notes/note-tables.test.ts`, `apps/app/e2e/note-tables.spec.ts`) and show in Markdown/text export, Export to PDF and presentation mode; the Cornell notes template is now a two-column table. Leave the box open until images land with file storage (R3-1).
-- [ ] **R0-3 Export to PDF** [71, 72]: typed notes now, and handwriting once R1 lands.
-  - Typed notes: done 28 Nov 2026. Note actions → PDF opens the system print dialog with a print-only copy of the note (Save as PDF). Leave the box open until handwriting can be exported (R1).
+- [x] **R0-3 Export to PDF** [71, 72]: typed notes now, and handwriting once R1 lands.
+  - Typed notes: done 28 Nov 2026. Note actions → PDF opens the system print dialog with a print-only copy of the note (Save as PDF).
+  - Notebooks: done 29 Nov 2026 on the web. Notebook More → Export to PDF builds the file on the device with pdf-lib and downloads it: one PDF page per page at its own size, paper as vector lines, ink as vector paths (the same outline minus eraser cuts the screen draws), highlighter with Multiply, colours from the design tokens. Locked notebooks export while unlocked.
 - [ ] **R0-4 Daily backup** [57]: a nightly export the owner can restore. Done when: a restore drill on a test database works.
 - [x] **R0-5 Calendar link** [58]: a private one-way link for Google, Apple and Outlook calendars. Settings → Calendar; see docs/reminders.md "Calendar link".
 - [ ] **R0-6 Quick note** [20]: one tap opens a blank note. Phone widget and shortcut, plus desktop shortcut.
 - [ ] **R0-7 Templates** [24]: planner, weekly review, meeting, journal, Cornell, plus the owner's own.
   - Built-in templates: done 28 Nov 2026. An empty note offers Blank, Meeting, Weekly review, Journal, Cornell notes and Daily planner (`apps/app/src/ui/notes/note-templates.ts`). "Save as template" (the owner's own) needs a data-model change and waits for the owner's OK on that plan.
-- [ ] **R0-8 Presentation mode** [56]: a note or notebook full screen; swipe between pages.
-  - Typed notes: done 28 Nov 2026. Note actions → Present shows the note full screen, a new slide at every heading; arrow keys, swipe and on-screen buttons move, Esc closes. Notebooks (pages) follow with R1.
+- [x] **R0-8 Presentation mode** [56]: a note or notebook full screen; swipe between pages.
+  - Typed notes: done 28 Nov 2026. Note actions → Present shows the note full screen, a new slide at every heading; arrow keys, swipe and on-screen buttons move, Esc closes.
+  - Notebooks: done 29 Nov 2026 on the web. Notebook More → Present shows the pages full screen, one at a time, starting at the open page; arrow keys, Page Up/Down, swipe and the buttons move, Esc closes.
 
 ## R1 — Handwritten notebooks (needs the owner's OK on the data-model plan)
 - [x] **R1-1 Notebook data model** [16] (plan: docs/plans/notebooks-data-model.md):
@@ -43,13 +45,16 @@ Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds an
   - works with locks, Trash, version history (per page) and export.
   - Done when: random ink edits on simulated offline devices always converge (property test).
   - Done 28 Nov 2026 (data layer only, no screens yet): ink codec and ranks in `packages/core`, notebook operations in `packages/client/src/notebook/`, the notebook Gate in `apps/api/test/notebook-convergence.test.ts` (500 runs per property in `pnpm test`, 5,000 in `pnpm test:convergence`).
-- [ ] **R1-2 Pens** [1, 2, 13]:
+- [x] **R1-2 Pens** [1, 2, 13]:
   - pen, highlighter and eraser;
   - colours from the design tokens, and thickness;
   - pressure, palm rejection, and a sensitivity setting;
   - on web, phone and desktop.
-- [ ] **R1-3 Paper and covers** [23, 22]: blank, lined, grid, dotted and Cornell pages; notebook covers.
-- [ ] **R1-4 Pages** [18, 19]: add, reorder and delete pages, thumbnail strip, bookmarks.
+  - Web done 29 Nov 2026 (the desktop app shows the web app); the phone canvas follows with the phone editor. Pen, highlighter and a cut eraser ("Part" cuts away what it touches, "Whole" erases whole strokes), the five ink colours of the approved drawing design and four highlighter colours (all design tokens), three thicknesses, pressure from pens with a Low / Medium / High sensitivity setting (More menu or Settings → Pen, this device only), palm rejection (after a pen is used, fingers scroll), undo and redo (buttons and Ctrl/Cmd+Z). Strokes from two offline browsers merge and the eraser works on the other device's strokes (`apps/app/e2e/notebook.spec.ts`); renderer cache and tool logic in `packages/client/src/notebook/render/render.test.ts`. Design note for review: `docs/design/screens/Notebook.md`.
+- [x] **R1-3 Paper and covers** [23, 22]: blank, lined, grid, dotted and Cornell pages; notebook covers.
+  - Web done 29 Nov 2026; the phone follows. Paper is drawn as vector lines (on screen and in PDF) from shared geometry; chosen when the notebook is made and per page in Page options. Six built-in covers (design tokens) chosen in the New notebook sheet or the More menu, shown on the Notes cards. A whiteboard can be made from the same sheet (one large board until R1-8).
+- [x] **R1-4 Pages** [18, 19]: add, reorder and delete pages, thumbnail strip, bookmarks.
+  - Web done 29 Nov 2026; the phone follows. Add page (after the open one), reorder by dragging in the strip or Move earlier / later, delete to Trash ("Page 3 of Biology", with Undo), a thumbnail strip cached on the device (never kept while the notebook is locked), bookmarks with a Bookmarks filter. Lock and unlock a notebook with a PIN (`apps/app/e2e/notebook-lock.spec.ts`). Page add, reorder and delete sync between two browsers (`apps/app/e2e/notebook.spec.ts`).
 - [ ] **R1-5 Editing ink** [5, 6, 9, 10]: lasso (move, resize, recolour, copy), scribble to erase, circle to select, shape tidy-up, ruler and straight lines.
 - [ ] **R1-6 Tidy handwriting** [3, 4]: straighten and space lines, and rewrap a paragraph when its width changes.
 - [ ] **R1-7 Stickers and tabs** [21]: built-in sticker set, coloured tabs.

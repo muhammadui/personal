@@ -36,6 +36,7 @@
 | Trash | `PhoneTrash.dc.html` | `/trash` | 1 |
 | Lists and folders | `PhoneLists.dc.html` | `/lists` (and `/lists/$listId`) | 1 |
 | Handwriting mode | `PhoneDraw.dc.html`, `DesktopDraw.dc.html` | Pen tool in the editor | 2 |
+| Notebook (web) | `Notebook.md` (design note, not yet approved: owner to review) | `/notes/$noteId` for a notebook or whiteboard | R1 |
 | Voice recording | `PhoneVoice.dc.html` | Mic tool in the editor | 2 |
 | Keyboard shortcuts | `Shortcuts.dc.html` | `?` on desktop | 1 |
 | Empty, error and loading states | `States.dc.html` | Reference: use these exact messages | 1 |

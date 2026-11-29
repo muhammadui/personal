@@ -6,8 +6,21 @@ import { unlockNote, WrongPinError, type Stored } from "@personal/client"
 import { MAX_PIN_LENGTH, MIN_PIN_LENGTH } from "./pin-length"
 import { haptic } from "../haptics"
 
-/** PhoneLocked: the note's title and a PIN pad. Nothing of the body is shown until the PIN is right. */
-export function LockedNote({ note, onUnlock }: { note: Stored<"notes">; onUnlock: (key: CryptoKey) => void }) {
+/**
+ * PhoneLocked: the note's title and a PIN pad. Nothing of the body is shown until the PIN is right.
+ * Notebooks pass their own `unlock` (it also runs the plaintext sweep) and `noun`.
+ */
+export function LockedNote({
+  note,
+  onUnlock,
+  unlock = unlockNote,
+  noun = "note",
+}: {
+  note: Stored<"notes">
+  onUnlock: (key: CryptoKey) => void
+  unlock?: (note: Stored<"notes">, pin: string) => Promise<CryptoKey>
+  noun?: string
+}) {
   const navigate = useNavigate()
   const [pin, setPin] = useState("")
   const [busy, setBusy] = useState(false)
@@ -31,7 +44,7 @@ export function LockedNote({ note, onUnlock }: { note: Stored<"notes">; onUnlock
     if (attempt === null) return
     let live = true
     setBusy(true)
-    unlockNote(note, attempt).then(
+    unlock(note, attempt).then(
       (key) => {
         if (!live) return
         haptic("success")
@@ -45,15 +58,15 @@ export function LockedNote({ note, onUnlock }: { note: Stored<"notes">; onUnlock
         haptic("error")
         if (e instanceof WrongPinError) setError("Wrong PIN. Try again.")
         else {
-          console.error("Could not unlock note", e)
-          setError("Couldn't unlock this note. Try again.")
+          console.error("Could not unlock", e)
+          setError(`Couldn't unlock this ${noun}. Try again.`)
         }
       },
     )
     return () => {
       live = false
     }
-  }, [attempt, note, onUnlock])
+  }, [attempt, note, onUnlock, unlock, noun])
 
   return (
     <div className="-mx-5 -mt-4 flex min-h-[calc(100dvh-128px-env(safe-area-inset-top))] flex-col bg-surface md:mx-auto md:mt-0 md:min-h-0 md:w-full md:max-w-[420px] md:rounded-lg md:border md:border-line">
@@ -68,8 +81,8 @@ export function LockedNote({ note, onUnlock }: { note: Stored<"notes">; onUnlock
           <Lock size={28} strokeWidth={2} aria-hidden />
         </span>
         <div className="enter enter-1 flex flex-col gap-1.5">
-          <h1 className="t-title2">{note.title || "Locked note"}</h1>
-          <p className="t-meta">This note is locked. Enter your PIN, then tap the check.</p>
+          <h1 className="t-title2">{note.title || `Locked ${noun}`}</h1>
+          <p className="t-meta">This {noun} is locked. Enter your PIN, then tap the check.</p>
         </div>
         <PinDots count={pin.length} length={Math.max(MIN_PIN_LENGTH, pin.length)} className="enter enter-2" />
         {error ? (
@@ -87,7 +100,7 @@ export function LockedNote({ note, onUnlock }: { note: Stored<"notes">; onUnlock
           className="enter enter-3 mt-auto w-full md:mt-4"
         />
         <p className="t-meta" style={{ fontSize: 12 }}>
-          Forgot the PIN? Locked notes can't be recovered without it.
+          Forgot the PIN? Locked {noun}s can't be recovered without it.
         </p>
       </div>
     </div>

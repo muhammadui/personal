@@ -32,6 +32,7 @@ import {
 } from "@personal/ui"
 import { Bell, CalendarDays, CircleCheck, CloudOff, FileText, Info, MoreHorizontal, Search, Sun, WifiOff } from "lucide-react"
 import { useState, type ReactNode } from "react"
+import { TestNotebookButton } from "../ui/notebook/test-notebook"
 import { PageHeader } from "../ui/page-header"
 
 const ICON = { size: 18, strokeWidth: 2, "aria-hidden": true } as const
@@ -60,6 +61,10 @@ export function DevUiPage() {
   return (
     <>
       <PageHeader eyebrow="Developer" title="UI kit" />
+      <Block title="Notebook benchmark">
+        <TestNotebookButton />
+        <p className="t-meta">A notebook whose first page has 2,000 strokes. The page shows its draw times on the canvas (data-first-paint-ms, data-draw-ms).</p>
+      </Block>
       <Block title="Buttons">
         <Button variant="primary">Primary</Button>
         <Button>Secondary</Button>
