@@ -1,3 +1,4 @@
+import { compareRanked } from "@personal/core"
 import type { PersonalDb, Stored } from "./db"
 import { allFolders, buildFolderTree, folderNoteCounts, type FolderNode } from "./folders"
 import { endOfLocalDay, lists, notesList, openTasks, startOfLocalDay, todayTasks, trash } from "./queries"
@@ -106,12 +107,34 @@ export async function standaloneReminders(db: PersonalDb): Promise<Stored<"remin
   return rows.sort((a, b) => a.fire_at.localeCompare(b.fire_at))
 }
 
-export type TrashItem = { id: string; kind: "task" | "note" | "list" | "folder"; title: string; deletedAt: string }
+export type TrashItem = { id: string; kind: "task" | "note" | "list" | "folder" | "page"; title: string; deletedAt: string }
+
+/**
+ * Trashed notebook pages, as "Page 4 of Biology" (the page's place among all the notebook's
+ * pages, trashed ones included). Pages of a notebook that is itself in Trash come back with it.
+ */
+async function trashedPages(db: PersonalDb): Promise<TrashItem[]> {
+  const pages = await db.note_pages.filter((p) => Boolean(p.deleted_at)).toArray()
+  if (pages.length === 0) return []
+  const noteIds = [...new Set(pages.map((p) => p.note_id))]
+  const notes = await db.notes.bulkGet(noteIds)
+  const out: TrashItem[] = []
+  for (const [i, id] of noteIds.entries()) {
+    const note = notes[i]
+    if (!note || note.deleted_at) continue
+    const all = (await db.note_pages.where("note_id").equals(id).toArray()).sort(compareRanked)
+    for (const p of pages.filter((x) => x.note_id === id)) {
+      out.push({ id: p.id, kind: "page", title: `Page ${all.findIndex((x) => x.id === p.id) + 1} of ${note.title || "Untitled"}`, deletedAt: p.deleted_at! })
+    }
+  }
+  return out
+}
 
 /** Everything in Trash as one list, most recently deleted first. Subtasks come back with their parent. */
 export async function trashItems(db: PersonalDb): Promise<TrashItem[]> {
   const data = await trash(db)
   return [
+    ...(await trashedPages(db)),
     ...data.notes.map((n) => ({ id: n.id, kind: "note" as const, title: n.title || firstLine(n.plain_text ?? "") || "Untitled", deletedAt: n.deleted_at! })),
     ...data.tasks.filter((t) => !t.parent_id).map((t) => ({ id: t.id, kind: "task" as const, title: t.title || "Untitled", deletedAt: t.deleted_at! })),
     ...data.lists.map((l) => ({ id: l.id, kind: "list" as const, title: l.name, deletedAt: l.deleted_at! })),
