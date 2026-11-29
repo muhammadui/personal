@@ -5,7 +5,7 @@ import { cancelReminder, updateStandaloneReminder, type Stored } from "@personal
 import { useStore } from "../../data/session"
 import { useTimeZone } from "../hooks/use-time-zone"
 import { useToast } from "../shell/toast-provider"
-import { draftFromReminder, draftProblem, draftToInput, type ReminderDraft } from "./reminder-draft"
+import { draftFromReminder, draftProblem, draftToInput, type ReminderDraft } from "@personal/client"
 import { ReminderForm } from "./reminder-form"
 import { haptic } from "../haptics"
 

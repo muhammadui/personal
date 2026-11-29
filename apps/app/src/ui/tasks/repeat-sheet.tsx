@@ -2,7 +2,7 @@ import { describeRule } from "@personal/core"
 import { Banner, Button, Chip, List, Sheet } from "@personal/ui"
 import { Check, Info } from "lucide-react"
 import { useState } from "react"
-import { DAY_CODES, DAY_NAMES, REPEAT_MODES, repeatModeOf, ruleFor, type RepeatMode } from "./repeat-options"
+import { DAY_CODES, DAY_NAMES, REPEAT_MODES, repeatModeOf, ruleFor, type RepeatMode } from "@personal/client"
 
 const ordinal = (n: number) => {
   const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"

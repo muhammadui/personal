@@ -6,7 +6,7 @@ import { activeReminderFor, cancelReminder, folderPath, isOpenableNote, lockNote
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { FolderPickerSheet } from "../ui/folders/folder-picker-sheet"
-import { dueLabel, editedLabel, editedOnLabel } from "../ui/format"
+import { dueLabel, editedLabel, editedOnLabel } from "@personal/client"
 import { useFolders } from "../ui/hooks/use-folders"
 import { useNow } from "../ui/hooks/use-now"
 import { useTimeZone } from "../ui/hooks/use-time-zone"

@@ -1,7 +1,7 @@
 import { Chip, Field, List, RowButton, SelectInput, Switch, TextInput } from "@personal/ui"
 import { BellRing, Repeat } from "lucide-react"
 import { useState } from "react"
-import { repeatShort } from "../tasks/repeat-options"
+import { repeatShort } from "@personal/client"
 import { RepeatSheet } from "../tasks/repeat-sheet"
 import {
   CUSTOM_MAX,
@@ -14,7 +14,7 @@ import {
   draftFireAt,
   draftProblem,
   type ReminderDraft,
-} from "./reminder-draft"
+} from "@personal/client"
 
 type Props = {
   value: ReminderDraft

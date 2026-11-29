@@ -1,8 +1,8 @@
 import { Button, TaskRow } from "@personal/ui"
 import { useEffect, useRef, useState } from "react"
-import { completeTask, reopenTask, type Stored } from "@personal/client"
+import { completeTask, moveTaskToToday, reopenTask, type Stored } from "@personal/client"
 import { useStore } from "../../data/session"
-import { fromInputValues, isOverdue, toInputValues } from "../format"
+import { isOverdue } from "@personal/client"
 import { useToast } from "../shell/toast-provider"
 import { PriorityBadge, TaskMeta, type TaskMetaContext } from "./task-meta"
 import { haptic } from "../haptics"
@@ -53,11 +53,7 @@ export function TaskItem({ task, ctx, onOpen, selected = false }: Props) {
   }
 
   const moveToToday = () => {
-    if (!task.due_at) return
-    const { time } = toInputValues(task.due_at, ctx.timeZone)
-    const today = toInputValues(ctx.now.toISOString(), ctx.timeZone).date
-    const next = fromInputValues(today, task.due_has_time ? time : "", ctx.timeZone)
-    if (next) void store.update("tasks", task.id, { due_at: next })
+    void moveTaskToToday(store, task, ctx.now, ctx.timeZone)
   }
 
   return (

@@ -6,9 +6,12 @@ import { useEffect } from "react"
 import { NativeReminders } from "../reminders/native-reminders"
 import { SessionProvider } from "../session/session-provider"
 import { fontAssets } from "../theme/fonts"
+import { restoreTheme } from "../theme/theme-preference"
 import { useTheme } from "../theme/use-theme"
 
 void SplashScreen.preventAutoHideAsync()
+// Start in the theme chosen last time; Settings → Appearance takes over once the data is open.
+void restoreTheme()
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(fontAssets)

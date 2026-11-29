@@ -124,6 +124,9 @@ export function fromInputValues(date: string, time: string, timeZone: string): s
 /** "Chrome on Mac" from a user agent string. */
 export function summariseUserAgent(ua: string | null | undefined): string {
   if (!ua) return "Unknown device"
+  // The phone app's own requests: React Native's HTTP stacks (OkHttp on Android, CFNetwork on iOS).
+  if (/^okhttp\//i.test(ua)) return "Personal app on Android"
+  if (/CFNetwork\/.*Darwin\//.test(ua) && !/Mozilla/.test(ua)) return "Personal app on iPhone"
   const os = /iPhone/.test(ua)
     ? "iPhone"
     : /iPad/.test(ua)
@@ -152,6 +155,11 @@ export function summariseUserAgent(ua: string | null | undefined): string {
             : null
   if (browser && os) return `${browser} on ${os}`
   return browser ?? os ?? "Unknown device"
+}
+
+/** "phone" for phones and tablets (browser or the Personal app), "computer" otherwise: picks the device icon. */
+export function deviceKind(ua: string | null | undefined): "phone" | "computer" {
+  return /iPhone|iPad|Android|^okhttp\/|CFNetwork\//i.test(ua ?? "") ? "phone" : "computer"
 }
 
 /** First non-empty line, trimmed and capped, for a note title. */

@@ -4,20 +4,18 @@ import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { CalendarDays, Repeat, SignalHigh } from "lucide-react"
 import { useEffect, useState } from "react"
 import type { Task } from "@personal/core"
-import { addNote, addStandaloneReminder, addTask, inboxId, openNoteDoc, setReminder } from "@personal/client"
+import { addStandaloneReminder, quickAddNote, quickAddTask } from "@personal/client"
 import { useStore } from "../../data/session"
-import { dueLabel, firstLine, fromInputValues, timeLabel, toInputValues } from "../format"
+import { dueLabel, firstLine, timeLabel } from "@personal/client"
 import { useLists } from "../hooks/use-lists"
 import { useTimeZone } from "../hooks/use-time-zone"
 import type { ReminderChoice } from "../reminders/due-sheet"
-import { draftProblem, draftToInput, newDraft, type ReminderDraft } from "../reminders/reminder-draft"
+import { draftProblem, draftToInput, newDraft, type ReminderDraft } from "@personal/client"
 import { ReminderForm } from "../reminders/reminder-form"
-import { reminderFireAt } from "../reminders/reminder-offset"
 import { OptionSheet } from "../tasks/option-sheet"
-import { repeatShort } from "../tasks/repeat-options"
+import { repeatShort } from "@personal/client"
 import { RepeatSheet } from "../tasks/repeat-sheet"
 import { emitUi, onUi } from "./events"
-import { insertFirstParagraph } from "./insert-first-paragraph"
 import { useToast } from "./toast-provider"
 import { haptic } from "../haptics"
 
@@ -97,28 +95,14 @@ export function QuickAddSheet() {
       return
     }
     if (kind === "note") {
-      const id = await addNote(store)
-      if (text.trim()) {
-        await insertFirstParagraph(openNoteDoc(store, id), text.trim())
-        await store.update("notes", id, { title: firstLine(text), plain_text: text.trim() })
-      }
+      const id = await quickAddNote(store, text)
       close()
       void navigate({ to: "/notes/$noteId", params: { noteId: id } })
       return
     }
     if (!parsed) return
-    let { dueAt, dueHasTime } = parsed
-    if (!dueAt && (pathname === "/" || rule)) {
-      dueAt = fromInputValues(toInputValues(now.toISOString(), timeZone).date, "", timeZone)
-      dueHasTime = false
-    }
-    const title = parsed.title || text.trim()
-    const id = await addTask(store, { title, listId: listId ?? (await inboxId(store.db)), dueAt, dueHasTime, priority, recurrenceRule: rule })
-    const fireAt = dueHasTime ? reminderFireAt(dueAt, reminder) : null
-    if (fireAt) {
-      await setReminder(store, { type: "task", id, title }, fireAt, timeZone)
-      emitUi({ type: "notify-prompt", title, fireAt })
-    }
+    const added = await quickAddTask(store, { text, listId: listId ?? null, dueTodayByDefault: pathname === "/", rule, priority, reminder, now, timeZone })
+    if (added?.fireAt) emitUi({ type: "notify-prompt", title: added.title, fireAt: added.fireAt })
     close()
   }
 

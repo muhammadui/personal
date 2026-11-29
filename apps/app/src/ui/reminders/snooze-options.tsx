@@ -1,9 +1,9 @@
 import { List } from "@personal/ui"
 import { ChevronRight } from "lucide-react"
 import { useState } from "react"
-import { dueLabel, timeLabel } from "../format"
+import { dueLabel, timeLabel } from "@personal/client"
 import { DueSheet } from "./due-sheet"
-import { addDaysYmd, fromUtcIso, todayYmd, toUtcIso } from "./local-date"
+import { addDaysYmd, fromUtcIso, todayYmd, toUtcIso } from "@personal/client"
 import { inMinutes } from "./snooze"
 
 /** The "Snooze until" list from PhoneSnooze. */

@@ -1,10 +1,10 @@
 import { buttonClass, EmptyState, IconButton, NoteCard, Progress, SectionLabel } from "@personal/ui"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { CalendarCheck, CircleCheck, Settings } from "lucide-react"
-import { endOfLocalDay, notesList, startOfLocalDay, todayTasks, type Stored } from "@personal/client"
+import { todayOverview, type TodayOverview } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
-import { firstLine, longDateLabel, snippet, timeLabel, editedLabel } from "../ui/format"
+import { firstLine, longDateLabel, snippet, timeLabel, editedLabel } from "@personal/client"
 import { HeaderStatus } from "../ui/header-status"
 import { useNow } from "../ui/hooks/use-now"
 import { useTimeZone } from "../ui/hooks/use-time-zone"
@@ -15,17 +15,6 @@ import { FirstRun } from "../ui/today/first-run"
 import { QuickAdd } from "../ui/tasks/quick-add"
 import { TaskList } from "../ui/tasks/task-list"
 
-type TodayData = {
-  overdue: Stored<"tasks">[]
-  today: Stored<"tasks">[]
-  doneToday: Stored<"tasks">[]
-  upcomingWeek: number
-  reminders: Stored<"reminders">[]
-  pinned: Stored<"notes">[]
-  hasAnything: boolean
-  hasNote: boolean
-}
-
 /** PhoneToday / Main / FirstToday. */
 export function TodayPage() {
   const store = useStore()
@@ -33,34 +22,7 @@ export function TodayPage() {
   const now = useNow()
   const navigate = useNavigate()
   const dayKey = longDateLabel(now, timeZone)
-  const data = useLiveQuery<TodayData | null>(
-    async () => {
-      const at = new Date()
-      const start = startOfLocalDay(at, timeZone).toISOString()
-      const end = endOfLocalDay(at, timeZone).toISOString()
-      const weekEnd = endOfLocalDay(at, timeZone, 7).toISOString()
-      const [{ overdue, today }, done, open, reminders, notes, taskCount] = await Promise.all([
-        todayTasks(store.db, at, timeZone),
-        store.db.tasks.where("status").equals("done").filter((t) => !t.deleted_at && !t.parent_id && Boolean(t.completed_at && t.completed_at >= start)).toArray(),
-        store.db.tasks.where("status").equals("open").filter((t) => !t.deleted_at && !t.parent_id && Boolean(t.due_at && t.due_at > end && t.due_at <= weekEnd)).count(),
-        store.db.reminders.filter((r) => r.status === "scheduled" && !r.deleted_at && r.fire_at >= at.toISOString() && r.fire_at <= end).toArray(),
-        notesList(store.db),
-        store.db.tasks.filter((t) => !t.deleted_at).count(),
-      ])
-      return {
-        overdue,
-        today,
-        doneToday: done.sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "")),
-        upcomingWeek: open,
-        reminders: reminders.sort((a, b) => a.fire_at.localeCompare(b.fire_at)),
-        pinned: notes.filter((n) => n.pinned).slice(0, 2),
-        hasAnything: taskCount > 0 || notes.length > 0,
-        hasNote: notes.length > 0,
-      }
-    },
-    [store, timeZone, dayKey],
-    null,
-  )
+  const data = useLiveQuery<TodayOverview | null>(() => todayOverview(store.db, new Date(), timeZone), [store, timeZone, dayKey], null)
 
   if (!data) return <PageHeader eyebrow={dayKey} title="Today" />
 

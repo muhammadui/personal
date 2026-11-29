@@ -1,4 +1,7 @@
-import type { ReminderChoice } from "./due-sheet"
+/** The reminder chips on a task's due picker and in quick add. */
+export type ReminderChoice = "none" | "at" | "15" | "60"
+/** What the due picker saves: the due instant (or none), whether it has a time, and the reminder chip. */
+export type DueValue = { dueAt: string | null; hasTime: boolean; reminder: ReminderChoice }
 
 const OFFSET_MIN: Record<Exclude<ReminderChoice, "none">, number> = { at: 0, "15": 15, "60": 60 }
 

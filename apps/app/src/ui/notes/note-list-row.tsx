@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import { FileText, Lock, Pin } from "lucide-react"
 import type { Stored } from "@personal/client"
-import { firstLine, relativeTime, snippet } from "../format"
+import { firstLine, relativeTime, snippet } from "@personal/client"
 import { tagText } from "../tags/tag-chips"
 
 /** A note in the Recent list on phones (PhoneNotes.dc.html). */

@@ -1,6 +1,6 @@
 import type { SyncState } from "@personal/ui"
 import { useSyncStatus } from "../../data/session"
-import { relativeTime } from "../format"
+import { relativeTime } from "@personal/client"
 import { useNow } from "../hooks/use-now"
 import { useTimeZone } from "../hooks/use-time-zone"
 

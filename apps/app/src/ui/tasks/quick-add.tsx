@@ -2,9 +2,9 @@ import { parseQuickAdd } from "@personal/core"
 import { Kbd } from "@personal/ui"
 import { Plus } from "lucide-react"
 import { useRef, useState, type FormEvent } from "react"
-import { addTask, inboxId } from "@personal/client"
+import { quickAddTask } from "@personal/client"
 import { useStore } from "../../data/session"
-import { dueLabel, fromInputValues, toInputValues } from "../format"
+import { dueLabel } from "@personal/client"
 
 type Props = {
   timeZone: string
@@ -26,12 +26,7 @@ export function QuickAdd({ timeZone, now, listId, dueTodayByDefault = false, cla
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!parsed) return
-    let { dueAt, dueHasTime } = parsed
-    if (!dueAt && dueTodayByDefault) {
-      dueAt = fromInputValues(toInputValues(now.toISOString(), timeZone).date, "", timeZone)
-      dueHasTime = false
-    }
-    await addTask(store, { title: parsed.title || value.trim(), listId: listId ?? (await inboxId(store.db)), dueAt, dueHasTime })
+    await quickAddTask(store, { text: value, listId: listId ?? null, dueTodayByDefault, rule: null, priority: "none", reminder: "none", now, timeZone })
     setValue("")
   }
 

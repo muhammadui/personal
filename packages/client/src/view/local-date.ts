@@ -38,3 +38,14 @@ export function fromUtcIso(iso: string, timeZone: string): { date: Ymd; time: { 
   const z = utcToZoned(new Date(iso), timeZone)
   return { date: { year: z.year, month: z.month, day: z.day }, time: { hour: z.hour, minute: z.minute } }
 }
+
+/** { 2026, 11, 9 } to "2026-11-09" (the reminder draft's date value). */
+export function ymdToInput(d: Ymd): string {
+  return `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`
+}
+
+/** "2026-11-09" to { 2026, 11, 9 }, or null when it is not a date. */
+export function inputToYmd(value: string): Ymd | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return m ? { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) } : null
+}

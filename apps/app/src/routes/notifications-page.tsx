@@ -5,7 +5,7 @@ import { markAllNotificationsRead, markNotificationRead, notifications, type Sto
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { BackLink } from "../ui/back-link"
-import { dayDiff, relativeTime, timeLabel } from "../ui/format"
+import { dayDiff, relativeTime, timeLabel } from "@personal/client"
 import { useNow } from "../ui/hooks/use-now"
 import { useTimeZone } from "../ui/hooks/use-time-zone"
 import { PageHeader } from "../ui/page-header"

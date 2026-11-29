@@ -1,4 +1,4 @@
-import { highlightParts } from "./highlight"
+import { highlightParts } from "@personal/client"
 
 /** Text with the query words marked (PhoneSearch.dc.html `<mark>`). */
 export function Highlighted({ text, query }: { text: string; query: string }) {
