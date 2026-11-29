@@ -1,8 +1,8 @@
-import { newId } from "@personal/core"
+import { bytesToBase64, newId } from "@personal/core"
 import * as Y from "yjs"
 import type { Stored } from "../data/db"
 import type { Store } from "../data/store"
-import { deriveNoteKey, encryptBytes, isEncrypted, makeLockCheck, newSalt } from "../sync/note-crypto"
+import { deriveNoteKey, encryptBytes, isEncrypted, makeLockCheck } from "../sync/note-crypto"
 import { MAX_PIN_LENGTH, MIN_PIN_LENGTH, forgetUnlockedKey, rememberUnlockedKey, unlockNote } from "../sync/note-lock"
 import { plainUpdates } from "../sync/note-docs"
 import { isNotebook } from "./notebook"
@@ -108,12 +108,25 @@ export async function sweepLockedNotebook(store: Store, noteId: string, key: Cry
   return report
 }
 
+/**
+ * The notebook's Argon2id salt: derived from its id, not random. Two devices that lock the same
+ * notebook while out of touch (offline, or a sync response lost) then derive the SAME key from the
+ * same PIN, so pages one of them encrypted stay readable whichever lock write wins. A salt has to
+ * be unique, not secret; a note id is unique. (A random salt per lock made the losing device's
+ * pages unreadable: found by the notebook Gate.) Two different PINs chosen concurrently still
+ * conflict; docs/security.md names that limit.
+ */
+export async function notebookSalt(noteId: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("personal-notebook-lock-salt:" + noteId))
+  return bytesToBase64(new Uint8Array(digest).slice(0, 16))
+}
+
 /** Lock a notebook with a PIN. Returns the key (kept for this session). */
 export async function lockNotebook(store: Store, note: Stored<"notes">, pin: string, probe: LockProbe = () => {}): Promise<CryptoKey> {
   if (!isNotebook(note)) throw new Error("Not a notebook")
   if (note.locked) throw new Error("Notebook is already locked")
   if (!/^\d+$/.test(pin) || pin.length < MIN_PIN_LENGTH || pin.length > MAX_PIN_LENGTH) throw new Error(`Use ${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits`)
-  const salt = newSalt()
+  const salt = await notebookSalt(note.id)
   const key = await deriveNoteKey(pin, salt)
   probe("key-derived")
   await store.update("notes", note.id, { locked: true, lock_salt: salt, lock_check: await makeLockCheck(key) })

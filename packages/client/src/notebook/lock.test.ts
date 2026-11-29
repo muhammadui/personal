@@ -108,6 +108,26 @@ describe("locked notebooks", { timeout: 60_000 }, () => {
     expect(JSON.stringify(await buildExport(b.store))).not.toContain(SECRET)
   })
 
+  it("two devices locking the same notebook out of touch, with the same PIN, keep every page readable (Gate counterexample)", async () => {
+    const server = new FakeSyncServer()
+    const a = await seeded(server)
+    const b = device(server, "b")
+    await b.engine.syncNow()
+    // a locks and pushes its encrypted pages; b has not pulled since and locks too, later.
+    await lockNotebook(a.store, (await a.db.notes.get(a.noteId))!, "2580")
+    await a.engine.syncNow()
+    await lockNotebook(b.store, (await b.db.notes.get(a.noteId))!, "2580")
+    await b.engine.syncNow() // b's lock fields have the later stamps and win
+    await a.engine.syncNow()
+    for (const d of [a, b]) {
+      const key = await unlockNotebook(d.store, (await d.db.notes.get(a.noteId))!, "2580")
+      const doc = await loadDoc(d.store, a.pageId, key)
+      expect(pageRenderModel(doc).items[0]?.text).toBe(SECRET)
+      await d.engine.syncNow()
+    }
+    expect(serverLeaks(server, SECRET)).toBe(false)
+  })
+
   it("lockNote refuses notebooks (they need every page locked)", async () => {
     const a = device(new FakeSyncServer(), "a")
     const { noteId } = await createNotebook(a.store)
