@@ -32,7 +32,7 @@ test("folders and tags sync between devices; a deleted folder restores with its 
   await a.getByLabel("Name").fill(meetings)
   await a.getByRole("button", { name: "Create folder" }).click()
   await expect(a.getByRole("heading", { level: 1, name: meetings, exact: true })).toBeVisible()
-  await a.locator("header").getByRole("button", { name: "New note" }).click()
+  await a.locator("header").getByRole("button", { name: "New note", exact: true }).click()
   await a.locator(".note-prose").click()
   await a.keyboard.type(text)
   await expect(a.getByRole("button", { name: `In ${work} / ${meetings}. Move to another folder` })).toBeVisible()

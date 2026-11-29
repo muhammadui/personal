@@ -27,7 +27,7 @@ test("tables: insert, edit with the keyboard and controls, and merge edits from 
 
   // Laptop: a new note with a title and the default 3×3 table with a header row.
   await nav(a).getByRole("link", { name: /All notes/ }).click()
-  await a.locator("header").getByRole("button", { name: "New note" }).click()
+  await a.locator("header").getByRole("button", { name: "New note", exact: true }).click()
   await a.locator(".note-prose").click()
   await a.keyboard.type(title)
   await a.keyboard.press("Enter")
