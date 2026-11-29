@@ -50,3 +50,13 @@ export function paperGeometry(paper: Paper, width: number, height: number, spaci
   for (let y = header + s; y < summary - s / 3; y += s) out.lines.push({ x1: cue, y1: y, x2: width, y2: y, strong: false })
   return out
 }
+
+/**
+ * A whiteboard's page is endless (no size stored). Until the tiled whiteboard (R1-8) it is drawn
+ * as one large board of this size.
+ */
+export const WHITEBOARD_BOARD = { width_pt: 1600, height_pt: 1200 } as const
+
+export function pageSizeOf(page: { width_pt?: number | null; height_pt?: number | null }): { width_pt: number; height_pt: number } {
+  return page.width_pt && page.height_pt ? { width_pt: page.width_pt, height_pt: page.height_pt } : WHITEBOARD_BOARD
+}

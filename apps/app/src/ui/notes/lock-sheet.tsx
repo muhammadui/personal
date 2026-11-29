@@ -7,7 +7,7 @@ import { haptic } from "../haptics"
 type Step = "first" | "again"
 
 /** Lock note: choose a PIN, enter it again, then lock. Warns that a forgotten PIN can't be recovered. */
-export function LockSheet({ open, onClose, onLock }: { open: boolean; onClose: () => void; onLock: (pin: string) => Promise<void> }) {
+export function LockSheet({ open, onClose, onLock, noun = "note" }: { open: boolean; onClose: () => void; onLock: (pin: string) => Promise<void>; noun?: string }) {
   const [step, setStep] = useState<Step>("first")
   const [first, setFirst] = useState("")
   const [pin, setPin] = useState("")
@@ -44,8 +44,8 @@ export function LockSheet({ open, onClose, onLock }: { open: boolean; onClose: (
     try {
       await onLock(pin)
     } catch (e) {
-      console.error("Could not lock note", e)
-      setError("Couldn't lock this note. Try again.")
+      console.error("Could not lock", e)
+      setError(`Couldn't lock this ${noun}. Try again.`)
       setBusy(false)
     }
   }
@@ -60,10 +60,10 @@ export function LockSheet({ open, onClose, onLock }: { open: boolean; onClose: (
   const ready = step === "again" && pin.length === PIN_LENGTH
 
   return (
-    <Sheet open={open} onClose={busy ? () => undefined : onClose} label="Lock note">
+    <Sheet open={open} onClose={busy ? () => undefined : onClose} label={`Lock ${noun}`}>
       <div className="flex flex-col gap-1.5">
         <h2 className="t-title3">{step === "first" ? "Choose a PIN" : "Enter the PIN again"}</h2>
-        <p className="t-meta">{step === "first" ? `Pick ${PIN_LENGTH} digits. You'll need them to open this note on any device.` : "So we know you remember it."}</p>
+        <p className="t-meta">{step === "first" ? `Pick ${PIN_LENGTH} digits. You'll need them to open this ${noun} on any device.` : "So we know you remember it."}</p>
       </div>
       {step === "first" ? (
         <SegmentedControl
@@ -77,7 +77,7 @@ export function LockSheet({ open, onClose, onLock }: { open: boolean; onClose: (
         />
       ) : null}
       <Banner tone="warn" icon={<TriangleAlert aria-hidden />}>
-        If you forget this PIN, the note can't be recovered.
+        If you forget this PIN, the {noun} can't be recovered.
       </Banner>
       <PinDots count={pin.length} length={PIN_LENGTH} className="py-1" />
       {error ? (
@@ -98,7 +98,7 @@ export function LockSheet({ open, onClose, onLock }: { open: boolean; onClose: (
         onEnter={ready ? () => void lock() : undefined}
       />
       <Button variant="primary" size="xl" block disabled={!ready} busy={busy} onClick={() => void lock()}>
-        {busy ? "Locking…" : "Lock note"}
+        {busy ? "Locking…" : `Lock ${noun}`}
       </Button>
       <Button variant="ghost" size="lg" block disabled={busy} onClick={step === "again" ? restart : onClose}>
         {step === "again" ? "Start over" : "Cancel"}

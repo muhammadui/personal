@@ -40,7 +40,13 @@ const notesRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { folder?: string; tag?: string } =>
     typeof search.folder === "string" ? { folder: search.folder } : typeof search.tag === "string" ? { tag: search.tag } : {},
 })
-const noteRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notes/$noteId", component: NotePage })
+const noteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/notes/$noteId",
+  component: NotePage,
+  // The open page of a notebook.
+  validateSearch: (search: Record<string, unknown>): { page?: string } => (typeof search.page === "string" ? { page: search.page } : {}),
+})
 const trashRoute = createRoute({ getParentRoute: () => rootRoute, path: "/trash", component: TrashPage })
 const notificationsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notifications", component: NotificationsPage })
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsPage })

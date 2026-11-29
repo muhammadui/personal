@@ -2,7 +2,7 @@ import { Button, Card, Dialog, EmptyState, IconButton, SectionLabel, SyncStatus 
 import { useNavigate, useParams } from "@tanstack/react-router"
 import { Bell, ChevronLeft, FileText, Hash, Lock, MoreHorizontal, Pin, PinOff } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
-import { activeReminderFor, cancelReminder, folderPath, isOpenableNote, lockNote, moveNoteToFolder, removeLock, setReminder, tagsForNote, unlockedKey, type Stored } from "@personal/client"
+import { activeReminderFor, cancelReminder, folderPath, isNotebook, isOpenableNote, lockNote, moveNoteToFolder, removeLock, setReminder, tagsForNote, unlockedKey, WEB_NOTE_KINDS, type Stored } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { FolderPickerSheet } from "../ui/folders/folder-picker-sheet"
@@ -10,6 +10,7 @@ import { dueLabel, editedLabel, editedOnLabel } from "@personal/client"
 import { useFolders } from "../ui/hooks/use-folders"
 import { useNow } from "../ui/hooks/use-now"
 import { useTimeZone } from "../ui/hooks/use-time-zone"
+import { NotebookView } from "../ui/notebook/notebook-view"
 import { LockSheet } from "../ui/notes/lock-sheet"
 import { LockedNote } from "../ui/notes/locked-note"
 import type { NoteApi } from "../ui/notes/note-body"
@@ -61,7 +62,7 @@ export function NotePage() {
   const tags = useLiveQuery(() => tagsForNote(store.db, noteId), [store, noteId], [] as Stored<"tags">[])
 
   useEffect(() => {
-    if (note && !note.deleted_at && isOpenableNote(note)) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
+    if (note && !note.deleted_at && isOpenableNote(note, WEB_NOTE_KINDS)) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
     // Only when a note is opened, not on every change to it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, note?.id])
@@ -83,8 +84,8 @@ export function NotePage() {
     )
   }
 
-  // A kind of note from a newer version of the app (e.g. a notebook): read-only here.
-  if (!isOpenableNote(note)) {
+  // A kind of note from a newer version of the app: read-only here.
+  if (!isOpenableNote(note, WEB_NOTE_KINDS)) {
     return (
       <div className="flex flex-col gap-3">
         <header className="-mx-3 flex items-center gap-1 md:mx-0 md:gap-2.5">
@@ -99,6 +100,9 @@ export function NotePage() {
       </div>
     )
   }
+
+  // Notebooks and whiteboards (R1-2..R1-4) have their own screen, lock included.
+  if (isNotebook(note)) return <NotebookView key={note.id} note={note} />
 
   if (note.locked && !key && !changingLock) return <LockedNote note={note} onUnlock={setKey} />
 
