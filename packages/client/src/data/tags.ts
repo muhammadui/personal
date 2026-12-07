@@ -1,5 +1,6 @@
 import type { PersonalDb, Stored } from "./db"
 import type { Store } from "./store"
+import { isListedNote } from "./templates"
 
 /**
  * Tags on notes and tasks (docs/data-model.md `tags`, `note_tags`, `task_tags`). A join row has
@@ -136,7 +137,7 @@ export async function tagsForTask(db: PersonalDb, taskId: string): Promise<Store
 export async function notesWithTag(db: PersonalDb, tagId: string): Promise<Stored<"notes">[]> {
   const ids = (await tagIndex(db)).sameName(tagId)
   const noteIds = new Set((await db.note_tags.toArray()).filter((l) => alive(l) && ids.has(l.tag_id)).map((l) => l.note_id))
-  const notes = (await db.notes.bulkGet([...noteIds])).filter((n): n is Stored<"notes"> => Boolean(n) && alive(n!))
+  const notes = (await db.notes.bulkGet([...noteIds])).filter((n): n is Stored<"notes"> => Boolean(n) && isListedNote(n!))
   return notes.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at))
 }
 
@@ -151,7 +152,7 @@ export async function openTasksWithTag(db: PersonalDb, tagId: string): Promise<S
 /** How many live notes and open tasks use each tag (by the shown tag id). */
 export async function tagUseCounts(db: PersonalDb): Promise<Map<string, { notes: number; tasks: number }>> {
   const [byNote, byTask, notes, tasks] = await Promise.all([tagsByNote(db), tagsByTask(db), db.notes.toArray(), db.tasks.toArray()])
-  const liveNotes = new Set(notes.filter(alive).map((n) => n.id))
+  const liveNotes = new Set(notes.filter(isListedNote).map((n) => n.id))
   const openTasks = new Set(tasks.filter((t) => alive(t) && t.status === "open").map((t) => t.id))
   const out = new Map<string, { notes: number; tasks: number }>()
   const bump = (tagId: string, field: "notes" | "tasks") => {

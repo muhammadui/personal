@@ -1,11 +1,16 @@
 import { utcToZoned } from "@personal/core"
-import { longDateLabel } from "@personal/client"
-import type { PmNode } from "./note-markdown"
+import { longDateLabel } from "./format"
+
+/** ProseMirror JSON as the note editor (TipTap) reads and writes it. */
+export type PmMark = { type: string; attrs?: Record<string, unknown> }
+export type PmNode = { type: string; attrs?: Record<string, unknown>; content?: PmNode[]; text?: string; marks?: PmMark[] }
 
 /**
- * Built-in note templates (R0-7). Each builds Tiptap (ProseMirror) JSON for the editor's schema;
- * applying one puts it into the open editor, so it reaches the note's Y.Doc and the outbox like
- * any typing. The first line is the title, dated in the user's time zone where it helps.
+ * Built-in note templates (R0-7). Each builds Tiptap (ProseMirror) JSON for the editor's schema.
+ * The web puts it into the open editor; the phone writes it into the note's Y.Doc with
+ * `fillFromBuiltIn` (data/templates.ts). Either way it reaches the log and the outbox like any
+ * typing. The first line is the title, dated in the user's time zone where it helps. Shared by
+ * the web app and the phone app.
  */
 
 export type TemplateId = "blank" | "meeting" | "weekly-review" | "journal" | "cornell" | "daily-planner"

@@ -54,6 +54,8 @@ async function replaceWithSnapshot(store: Store, noteId: string, snapshot: Uint8
 
 export async function lockNote(store: Store, note: Stored<"notes">, pin: string): Promise<CryptoKey> {
   if (note.locked) throw new Error("Note is already locked")
+  // Templates are copied into new notes in plaintext, so they are never locked (R0-7).
+  if (note.is_template === true) throw new Error("Templates can't be locked")
   // Notebooks lock every page doc with the notebook key: see lockNotebook (notebook/lock.ts).
   if (note.kind === "notebook" || note.kind === "whiteboard") throw new Error("Use lockNotebook for notebooks")
   if (pin.length < MIN_PIN_LENGTH || pin.length > MAX_PIN_LENGTH) throw new Error(`Use ${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits`)

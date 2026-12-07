@@ -1,6 +1,7 @@
 import { compareRanked } from "@personal/core"
 import MiniSearch from "minisearch"
 import type { PersonalDb } from "./db"
+import { isListedNote } from "./templates"
 
 /**
  * Offline full-text search over note titles and text, task titles and notes, and tags
@@ -59,7 +60,8 @@ export async function buildSearchDocs(db: PersonalDb): Promise<SearchDoc[]> {
     links.filter((l) => !l.deleted_at).map((l) => tagName.get(l.tag_id)).filter(Boolean).join(" ")
   const docs: SearchDoc[] = []
   for (const n of notes) {
-    if (n.deleted_at) continue
+    // Templates (R0-7) are not notes the owner searches for; they are picked from the template list.
+    if (!isListedNote(n)) continue
     if (n.kind === "notebook" || n.kind === "whiteboard") {
       // Locked notebooks keep page titles and search_text blank, and are never indexed by content.
       const pageTexts = n.locked

@@ -34,8 +34,10 @@ export function watchNoteText(store: Store, noteId: string, doc: Y.Doc, timers: 
     const note = await store.db.notes.get(noteId)
     if (!note || note.deleted_at) return
     const plain = note.locked ? "" : text.slice(0, MAX_PLAIN_TEXT)
-    if (note.title === title && (note.plain_text ?? "") === plain) return
-    await store.update("notes", noteId, { title, plain_text: plain })
+    // A template's title is its name (renamed on its own), not its first line.
+    const template = note.is_template === true
+    if ((template || note.title === title) && (note.plain_text ?? "") === plain) return
+    await store.update("notes", noteId, template ? { plain_text: plain } : { title, plain_text: plain })
   }
   const saveLogged = () => save().catch((e: unknown) => console.error("Could not save note title", e))
   const snapshot = () => {

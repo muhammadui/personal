@@ -57,6 +57,12 @@ export const noteSchema = z.strictObject({
   cover: opt(shortText(64)),
   /** Custom cover image (R3). */
   cover_attachment_id: opt(uuid),
+  /**
+   * The owner's own template (R0-7): hidden from note lists, folders, tags and search; its doc is
+   * copied into new notes. Absent/null = false. Set when the template is created and never
+   * changed; a template is never locked.
+   */
+  is_template: opt(z.boolean()),
 })
 
 /**
