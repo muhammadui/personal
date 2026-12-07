@@ -12,9 +12,13 @@ import {
   makeStrokeKey,
   newId,
   ok,
+  parseItem,
+  rankBetween,
   strokeSeq,
   type Affine,
   type CutV1,
+  type ItemKind,
+  type ItemLayer,
   type PatchV1,
   type Result,
   type StrokeV1,
@@ -46,8 +50,7 @@ export const PAGE_WARN_BYTES = 700_000
 export const PAGE_MAX_BYTES = 900_000
 export const PAGE_MAX_STROKES = 6_000
 
-export type ItemKind = "text" | "image" | "sticker"
-export type ItemLayer = "under" | "over"
+export type { ItemKind, ItemLayer } from "@personal/core"
 
 export type OcrResult = { v: 1; text: string; basis: string; engine: "mlkit" | "vision"; lang: string; at: string }
 
@@ -173,17 +176,24 @@ export type NewItem = {
 
 export type ItemFields = Partial<Pick<NewItem, "x" | "y" | "w" | "h" | "rot" | "layer" | "z" | "font_pt" | "colour">>
 
+/** Kinds whose text is a Y.Text (merges letter by letter). */
+const hasText = (t: ItemKind) => t === "text" || t === "sticky"
+
+/** The smallest item side, in units (1 pt). Sizes are clamped so an item can never vanish. */
+const MIN_ITEM_SIDE = 20
+
 export function addItem(doc: Y.Doc, item: NewItem, key: string = newId()): string {
   const { items } = pageMaps(doc)
   doc.transact(() => {
     const m = new Y.Map<unknown>()
     items.set(key, m)
     m.set("t", item.t)
-    for (const f of ["x", "y", "w", "h"] as const) m.set(f, item[f])
+    for (const f of ["x", "y"] as const) m.set(f, item[f])
+    for (const f of ["w", "h"] as const) m.set(f, Math.max(MIN_ITEM_SIDE, item[f]))
     m.set("rot", item.rot ?? 0)
     m.set("layer", item.layer ?? "over")
     m.set("z", item.z)
-    if (item.t === "text") m.set("text", new Y.Text(item.text ?? ""))
+    if (hasText(item.t)) m.set("text", new Y.Text(item.text ?? ""))
     if (item.font_pt !== undefined) m.set("font_pt", item.font_pt)
     if (item.colour !== undefined) m.set("colour", item.colour)
     if (item.att !== undefined) m.set("att", item.att)
@@ -196,8 +206,193 @@ export function updateItem(doc: Y.Doc, key: string, fields: ItemFields): void {
   const m = pageMaps(doc).items.get(key)
   if (!m) return
   doc.transact(() => {
-    for (const [f, v] of Object.entries(fields)) if (v !== undefined) m.set(f, v)
+    for (const [f, v] of Object.entries(fields)) {
+      if (v === undefined) continue
+      m.set(f, (f === "w" || f === "h") && typeof v === "number" ? Math.max(MIN_ITEM_SIDE, v) : v)
+    }
   }, PAGE_LOCAL)
+}
+
+/** A z rank above every item on the page (new items go on top of their layer). */
+export function topItemZ(doc: Y.Doc): string {
+  let top: string | null = null
+  for (const m of pageMaps(doc).items.values()) {
+    const z = m instanceof Y.Map ? m.get("z") : null
+    if (typeof z === "string" && z && (top === null || z > top)) top = z
+  }
+  return rankBetween(top, null) ?? rankBetween(null, null)!
+}
+
+/** Replace a text box's or sticky note's whole text with `next`, as the smallest edit (so concurrent typing elsewhere in it survives). */
+export function setItemText(doc: Y.Doc, key: string, next: string): void {
+  const text = pageMaps(doc).items.get(key)?.get("text")
+  if (!(text instanceof Y.Text)) return
+  const prev = text.toString()
+  if (prev === next) return
+  let start = 0
+  while (start < prev.length && start < next.length && prev[start] === next[start]) start++
+  let endPrev = prev.length
+  let endNext = next.length
+  while (endPrev > start && endNext > start && prev[endPrev - 1] === next[endNext - 1]) {
+    endPrev--
+    endNext--
+  }
+  editItemText(doc, key, start, next.slice(start, endNext), endPrev - start)
+}
+
+// --- Selections (lasso) ----------------------------------------------------------------------
+
+/** What the lasso picked: stroke keys and item keys. */
+export type Selection = { strokes: readonly string[]; items: readonly string[] }
+export const EMPTY_SELECTION: Selection = { strokes: [], items: [] }
+
+export function isEmptySelection(sel: Selection): boolean {
+  return sel.strokes.length === 0 && sel.items.length === 0
+}
+
+/**
+ * Move or resize a selection in ONE transaction (a lasso move): the transform is composed onto
+ * each stroke's patch, and each item's box is mapped through it. Transforms are expected to be
+ * translate + scale (no rotation). With `scaleText`, text sizes follow the scale.
+ */
+export function transformSelection(doc: Y.Doc, sel: Selection, affine: Affine, opts: { scaleText?: boolean } = {}): void {
+  const { items } = pageMaps(doc)
+  const [a, , , d, e, f] = affine
+  doc.transact(() => {
+    if (sel.strokes.length) patchStrokes(doc, sel.strokes, { affine })
+    for (const key of sel.items) {
+      const m = items.get(key)
+      if (!(m instanceof Y.Map)) continue
+      const x = num(m.get("x"))
+      const y = num(m.get("y"))
+      const w = num(m.get("w"), MIN_ITEM_SIDE)
+      const h = num(m.get("h"), MIN_ITEM_SIDE)
+      const x1 = a * x + e
+      const x2 = a * (x + w) + e
+      const y1 = d * y + f
+      const y2 = d * (y + h) + f
+      m.set("x", Math.round(Math.min(x1, x2)))
+      m.set("y", Math.round(Math.min(y1, y2)))
+      if (a !== 1) m.set("w", Math.max(MIN_ITEM_SIDE, Math.round(Math.abs(x2 - x1))))
+      if (d !== 1) m.set("h", Math.max(MIN_ITEM_SIDE, Math.round(Math.abs(y2 - y1))))
+      const font = m.get("font_pt")
+      if (opts.scaleText && typeof font === "number" && (a !== 1 || d !== 1)) m.set("font_pt", Math.max(4, Math.min(400, Math.round(font * Math.sqrt(Math.abs(a * d)) * 10) / 10)))
+    }
+  }, PAGE_LOCAL)
+}
+
+/** A separate transform per stroke, in one transaction (tidy handwriting moves each word on its own). */
+export function patchStrokesEach(doc: Y.Doc, changes: ReadonlyMap<string, Affine>): void {
+  if (changes.size === 0) return
+  doc.transact(() => {
+    for (const [key, affine] of changes) patchStrokes(doc, [key], { affine })
+  }, PAGE_LOCAL)
+}
+
+/** Delete strokes and items together (one undo step). */
+export function deleteSelection(doc: Y.Doc, sel: Selection): void {
+  const { items } = pageMaps(doc)
+  doc.transact(() => {
+    if (sel.strokes.length) eraseStrokes(doc, sel.strokes)
+    for (const key of sel.items) if (items.has(key)) items.delete(key)
+  }, PAGE_LOCAL)
+}
+
+/** Recolour a selection: ink takes a palette index (a patch), items a design-token name. */
+export function recolourSelection(doc: Y.Doc, sel: Selection, colour: { ink?: number; item?: string }): void {
+  const { items } = pageMaps(doc)
+  doc.transact(() => {
+    if (colour.ink !== undefined && sel.strokes.length) patchStrokes(doc, sel.strokes, { colour: colour.ink })
+    if (colour.item !== undefined) {
+      for (const key of sel.items) {
+        const m = items.get(key)
+        if (m instanceof Y.Map && m.get("t") !== "image") m.set("colour", colour.item)
+      }
+    }
+  }, PAGE_LOCAL)
+}
+
+/** A copied selection, as plain data (kept in memory; never synced until pasted). */
+export type Clip = {
+  strokes: { bytes: Uint8Array; patch: Uint8Array | null; cuts: Uint8Array[] }[]
+  items: (Omit<NewItem, "z"> & { z?: string })[]
+}
+
+export function copySelection(doc: Y.Doc, sel: Selection): Clip {
+  const { strokes, patches, cuts, items } = pageMaps(doc)
+  const wanted = new Set(sel.strokes)
+  const cutsBy = new Map<string, Uint8Array[]>()
+  for (const [ck, bytes] of cuts.entries()) {
+    const sk = ck.slice(0, ck.indexOf("/"))
+    if (!wanted.has(sk)) continue
+    const list = cutsBy.get(sk) ?? []
+    list.push(bytes.slice())
+    cutsBy.set(sk, list)
+  }
+  const clip: Clip = { strokes: [], items: [] }
+  for (const key of [...sel.strokes].sort(byKey)) {
+    const bytes = strokes.get(key)
+    if (!bytes) continue
+    clip.strokes.push({ bytes: bytes.slice(), patch: patches.get(key)?.slice() ?? null, cuts: cutsBy.get(key) ?? [] })
+  }
+  const model = new Map(pageRenderModel(doc).items.map((it) => [it.key, it]))
+  for (const key of sel.items) {
+    const it = model.get(key)
+    if (!it || !items.has(key)) continue
+    clip.items.push({
+      t: it.t,
+      x: it.x,
+      y: it.y,
+      w: it.w,
+      h: it.h,
+      rot: it.rot,
+      layer: it.layer,
+      ...(it.text !== null ? { text: it.text } : {}),
+      ...(it.font_pt !== null ? { font_pt: it.font_pt } : {}),
+      ...(it.colour !== null ? { colour: it.colour } : {}),
+      ...(it.att !== null ? { att: it.att } : {}),
+      ...(it.sticker !== null ? { sticker: it.sticker } : {}),
+    })
+  }
+  return clip
+}
+
+/**
+ * Paste a clip, moved by (dx, dy) units, in one transaction: strokes get new keys above
+ * everything on the page (in their copied order) with their patch and cuts; items get new ids on
+ * top. Returns the new selection, or an error when the page would be too full.
+ */
+export function pasteClip(doc: Y.Doc, clip: Clip, dx: number, dy: number, random: () => number = Math.random): Result<Selection, AddStrokeError> {
+  const stats = pageStats(doc)
+  const extra = clip.strokes.reduce((n, s) => n + s.bytes.length + (s.patch?.length ?? 0) + s.cuts.reduce((m, c) => m + c.length, 0), 0)
+  if (stats.strokes + clip.strokes.length > PAGE_MAX_STROKES || stats.bytes + extra > PAGE_MAX_BYTES) return err("page_full", "This page is full. Add a new page.")
+  const { strokes, patches, cuts, meta } = pageMaps(doc)
+  const shift: Affine = [1, 0, 0, 1, dx, dy]
+  const out: { strokes: string[]; items: string[] } = { strokes: [], items: [] }
+  doc.transact(() => {
+    if (meta.get("v") === undefined) meta.set("v", 1)
+    let seq = highestStrokeSeq(doc)
+    for (const s of clip.strokes) {
+      if (!decodeStroke(s.bytes)) continue
+      const key = makeStrokeKey(++seq, random)
+      strokes.set(key, s.bytes.slice())
+      const current = decodePatch(s.patch) ?? { affine: IDENTITY }
+      const enc = encodePatch({ ...current, affine: composeAffine(shift, current.affine) })
+      if (enc.ok) patches.set(key, enc.value)
+      for (const c of s.cuts) {
+        let id = ""
+        for (let i = 0; i < 8; i++) id += Math.min(35, Math.floor(random() * 36)).toString(36)
+        cuts.set(`${key}/${id}`, c.slice())
+      }
+      out.strokes.push(key)
+    }
+    let z = topItemZ(doc)
+    for (const it of clip.items) {
+      out.items.push(addItem(doc, { ...it, x: Math.round(it.x + dx), y: Math.round(it.y + dy), z }))
+      z = rankBetween(z, null) ?? z
+    }
+  }, PAGE_LOCAL)
+  return ok(out)
 }
 
 export function deleteItem(doc: Y.Doc, key: string): void {
@@ -244,7 +439,6 @@ export type RenderItem = {
 export type PageRenderModel = { strokes: RenderStroke[]; items: RenderItem[] }
 
 const num = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d)
-const strOrNull = (v: unknown) => (typeof v === "string" ? v : null)
 const byKey = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 /**
@@ -274,24 +468,26 @@ export function pageRenderModel(doc: Y.Doc): PageRenderModel {
   const renderItems: RenderItem[] = []
   for (const [key, m] of items.entries()) {
     if (!(m instanceof Y.Map)) continue
-    const t = m.get("t")
-    if (t !== "text" && t !== "image" && t !== "sticker") continue
-    const text = m.get("text")
+    const raw: Record<string, unknown> = {}
+    for (const [f, v] of m.entries()) raw[f] = v instanceof Y.Text ? v.toString() : v
+    // Tolerant: kinds this build does not know, and unreadable items, are left out.
+    const it = parseItem(raw)
+    if (!it) continue
     renderItems.push({
       key,
-      t,
-      x: num(m.get("x")),
-      y: num(m.get("y")),
-      w: num(m.get("w")),
-      h: num(m.get("h")),
-      rot: num(m.get("rot")),
-      layer: m.get("layer") === "under" ? "under" : "over",
-      z: typeof m.get("z") === "string" ? (m.get("z") as string) : "",
-      text: text instanceof Y.Text ? text.toString() : null,
-      font_pt: typeof m.get("font_pt") === "number" ? (m.get("font_pt") as number) : null,
-      colour: strOrNull(m.get("colour")),
-      att: strOrNull(m.get("att")),
-      sticker: strOrNull(m.get("sticker")),
+      t: it.t,
+      x: it.x,
+      y: it.y,
+      w: it.w,
+      h: it.h,
+      rot: it.rot,
+      layer: it.layer,
+      z: it.z,
+      text: "text" in it ? it.text : null,
+      font_pt: "font_pt" in it ? (it.font_pt ?? null) : null,
+      colour: "colour" in it ? (it.colour ?? null) : null,
+      att: it.t === "image" ? it.att : null,
+      sticker: it.t === "sticker" ? it.sticker : null,
     })
   }
   renderItems.sort((a, b) => (a.layer !== b.layer ? (a.layer === "under" ? -1 : 1) : a.z !== b.z ? byKey(a.z, b.z) : byKey(a.key, b.key)))
@@ -323,7 +519,7 @@ export function deriveSearchText(doc: Y.Doc): string {
   const ocr = ocrOf(doc)?.text.trim()
   if (ocr) parts.push(ocr)
   for (const item of pageRenderModel(doc).items) {
-    const t = item.t === "text" ? item.text?.trim() : ""
+    const t = item.t === "text" || item.t === "sticky" ? item.text?.trim() : ""
     if (t) parts.push(t)
   }
   return parts.join("\n").slice(0, MAX_SEARCH_TEXT)

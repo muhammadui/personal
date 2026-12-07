@@ -1,6 +1,6 @@
 import { inkColourToken, IDENTITY, type Affine, type InkColourToken } from "@personal/core"
 import type { RenderStroke } from "../page-doc"
-import { outlineOptions, shapeBounds, strokeOutline, subtractCuts, transformShape, type Bounds, type Ring, type Shape } from "./outline"
+import { outlineOptions, shapeBounds, strokeOutlines, subtractCuts, transformShape, type Bounds, type Ring, type Shape } from "./outline"
 
 /**
  * Per-stroke geometry cache for a page renderer. A stroke's bytes never change under its key,
@@ -32,7 +32,7 @@ export type CachedStroke = {
 
 type Entry = {
   widthScale: number
-  outline: Ring
+  outline: Ring[]
   cutSig: string
   local: Shape
   cut: boolean
@@ -73,7 +73,7 @@ export class ShapeCache {
 
     if (!e || e.widthScale !== widthScale) {
       this.stats.outlines++
-      const outline = strokeOutline(rs.stroke, widthScale)
+      const outline = strokeOutlines(rs.stroke, widthScale)
       e = { widthScale, outline, cutSig: "\u0000", local: [], cut: false, affineSig: "\u0000", result: undefined as unknown as CachedStroke }
       this.entries.set(rs.key, e)
     }
@@ -84,7 +84,7 @@ export class ShapeCache {
         e.outline,
         rs.cuts.map((c) => c.cut),
       )
-      e.local = sub ?? [[e.outline]]
+      e.local = sub ?? e.outline.map((r) => [r])
       e.cut = sub !== null
       e.cutSig = cutSig
       e.affineSig = "\u0000"

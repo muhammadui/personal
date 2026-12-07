@@ -4,6 +4,7 @@ import type { PageCacheRow, Stored } from "../data/db"
 import type { Store } from "../data/store"
 import { openDoc, type OpenDoc } from "../sync/note-docs"
 import { pageMaps, PAGE_LOCAL } from "./page-doc"
+import { applyTemplate, templateSize, type WhiteboardTemplateId } from "./templates"
 
 /**
  * Notebooks and whiteboards (docs/plans/notebooks-data-model.md): a `notes` record with a kind
@@ -66,6 +67,27 @@ export async function createNotebook(store: Store, opts: NewNotebook = {}): Prom
     bookmarked: false,
   })
   return { noteId, pageId }
+}
+
+/**
+ * Create a whiteboard and lay out a template on it (R1-8). The template is written through the
+ * page's Yjs doc like any drawing (log and outbox in one transaction), centred on the origin,
+ * which is where a new board first opens.
+ */
+export async function createWhiteboard(store: Store, opts: Omit<NewNotebook, "kind" | "paper" | "size" | "cover"> & { template?: WhiteboardTemplateId } = {}): Promise<{ noteId: string; pageId: string }> {
+  const made = await createNotebook(store, { ...opts, kind: "whiteboard" })
+  const template = opts.template ?? "blank"
+  if (template === "blank") return made
+  const open = openPageDoc(store, made.pageId)
+  try {
+    await open.ready
+    const size = templateSize(template)
+    applyTemplate(open.doc, template, { x: -Math.round((size.w * 20) / 2), y: -Math.round((size.h * 20) / 2) })
+    await open.saved()
+  } finally {
+    open.close()
+  }
+  return made
 }
 
 /** Pages of a notebook in order (rank, then id). Trashed pages only with `includeDeleted`. */
