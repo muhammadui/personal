@@ -66,6 +66,9 @@ export default function AppLayout() {
                 <Stack.Screen key={name} name={name} />
               ))}
             </Stack.Protected>
+            <Stack.Protected guard={!ready}>
+              <Stack.Screen name="welcome" />
+            </Stack.Protected>
           </Stack>
           {gate ? <View style={[StyleSheet.absoluteFill, { backgroundColor: t.color.canvas }]}>{gate}</View> : null}
         </QuickAddProvider>
