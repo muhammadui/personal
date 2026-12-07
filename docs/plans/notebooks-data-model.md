@@ -107,9 +107,12 @@ meta    : Y.Map<unknown>          // "v": 1; "ocr": OcrResult (R2); "title", "se
 ```
 **Item map:**
 ```ts
-{ t: "text" | "image" | "sticker", x, y, w, h /* 1/20 pt */, rot, layer: "under" | "over", z /* rank */,
+{ t: "text" | "image" | "sticker" | "sticky", x, y, w, h /* 1/20 pt */, rot, layer: "under" | "over", z /* rank */,
   text?: Y.Text, font_pt?, colour? /* token */, att? /* attachment id */, sticker? /* built-in id */ }
 ```
+- Item fields are checked by `pageItemSchema` in `packages/core/src/ink/items.ts`. `parseItem` returns null for an unknown `t` or a broken item, and the renderer leaves it out, so an older build ignores kinds added later (R1-8 added `sticky`: a coloured square note whose `colour` is a note token and whose text is a `Y.Text`).
+- Items made on the page (sticky notes, text boxes, stickers) use layer `under`, so ink drawn on top of a note shows. `z` orders items within a layer; a new item goes on top.
+- Lasso edits change many keys in one transaction (one Undo step): strokes get patches, items get new boxes. Copy and paste make new stroke keys above the highest sequence and new item ids.
 **OcrResult:**
 ```ts
 { v: 1, text: string, basis: string, engine: "mlkit" | "vision", lang: string, at: string }
@@ -144,7 +147,7 @@ varint  colour             index into INK_PALETTE (append-only table of design-t
 [4]     rgba               only if b3
 varint  width              units
 u8      opacity
-u8      render_version     which INK_RENDER_OPTIONS to use; old ink never reshapes
+u8      render_version     which INK_RENDER_OPTIONS to use; old ink never reshapes (2 adds an even-width "shape" set for line/rect/ellipse/arrow strokes)
 varint  t0                 ms since 2024-01-01T00:00Z, drawing device's clock (R4 audio sync)
 varint  duration_ms
 varint  n                  1..10_000
@@ -222,9 +225,9 @@ point i zz dx, zz dy, [zz dp], [varint dt]
 
 ### 7.8 Covers, stickers, Cornell
 - Covers are a `notes.cover` token or `cover_attachment_id`.
-- Stickers are items with `t: "sticker"`.
+- Stickers are items with `t: "sticker"` and a built-in id (`packages/client/src/notebook/stickers.ts`: vector paths in token colours, no emoji). An unknown id draws as a plain circle.
 - Cornell is a paper style.
-- Templates are paper styles or built-in PDF backgrounds.
+- Notebook page templates are paper styles or built-in PDF backgrounds. Whiteboard templates (R1-8: brainstorm, kanban, mind map, weekly plan) are ordinary sticky notes, text boxes and shape strokes added to the board in one transaction (`templates.ts`), so they merge and undo like anything else.
 
 ## 8. Sync protocol impact
 **Request and response shapes do not change.**
