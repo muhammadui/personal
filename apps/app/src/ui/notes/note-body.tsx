@@ -71,7 +71,8 @@ export function NoteBody({ store, noteId, doc, onReady }: Props) {
         ) : null}
         <EditorContent editor={editor} />
         {empty && !blank ? (
-          <div className="absolute top-[62px] right-0 left-0">
+          // Clicks between and around the chips fall through to the empty editor below.
+          <div className="pointer-events-none absolute top-[62px] right-0 left-0 [&_button]:pointer-events-auto">
             <TemplatePicker
               onPick={(id) => {
                 if (!applyTemplate(editor, templateById(id), new Date(), timeZone)) setBlank(true)

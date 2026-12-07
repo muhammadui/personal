@@ -1,6 +1,6 @@
 import { Button, Field, Sheet, TextInput } from "@personal/ui"
 import { MAX_TEMPLATE_NAME } from "@personal/client"
-import { useEffect, useState, type FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 
 type Props = {
   open: boolean
@@ -17,9 +17,13 @@ type Props = {
 export function TemplateNameSheet({ open, onClose, title, initial, submitLabel, onSubmit }: Props) {
   const [name, setName] = useState(initial)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
+  // Start from `initial` each time the sheet opens, but not when `initial` changes while it is
+  // open: the note's title is saved a moment after typing, and that must not wipe the name typed here.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
     if (open) setName(initial)
-  }, [open, initial])
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
