@@ -166,3 +166,120 @@ describe("SyncEngine environment adapter", () => {
     expect(cleared).toContain("poll")
   })
 })
+
+/**
+ * A fetch whose next `hang` calls never answer, like a request on a connection that airplane mode
+ * cut without a reset (React Native's Android client has no timeout). Only an abort ends them.
+ */
+function droppingFetch(server: FakeSyncServer) {
+  const state = { hang: 0, hung: 0 }
+  const fetchImpl: typeof fetch = (input, init) => {
+    if (state.hang > 0) {
+      state.hang--
+      state.hung++
+      return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")))
+      })
+    }
+    return server.fetch(input, init)
+  }
+  return { fetch: fetchImpl, state }
+}
+
+const settledWithin = (p: Promise<unknown>, ms: number) =>
+  Promise.race([p.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), ms))])
+
+/** A WebSocket stand-in whose close event arrives later, as in a browser or React Native. */
+function fakeSocket() {
+  const ws = {
+    readyState: 0,
+    onopen: null as (() => void) | null,
+    onclose: null as (() => void) | null,
+    onmessage: null as ((ev: { data: unknown }) => void) | null,
+    onerror: null as (() => void) | null,
+    closed: false,
+    send: () => undefined,
+    close() {
+      this.closed = true
+    },
+    open() {
+      this.readyState = 1
+      this.onopen?.()
+    },
+    fireClose() {
+      this.readyState = 3
+      this.onclose?.()
+    },
+  }
+  return ws
+}
+
+describe("SyncEngine after the network drops (airplane mode)", () => {
+  it("pushes as soon as the network is back when a push was left hanging by the drop", async () => {
+    const server = new FakeSyncServer()
+    const net = droppingFetch(server)
+    const { env, fire } = manualEnvironment()
+    const { store, engine } = setup({ fetch: net.fetch, environment: env, openSocket: () => null, debounceMs: 0 })
+    engine.start()
+    await engine.syncNow()
+
+    // A change is saved and its push goes out just as airplane mode turns on: it never answers.
+    net.state.hang = 1
+    await store.create("tasks", task)
+    const stuck = engine.syncNow()
+    await vi.waitFor(() => expect(net.state.hung).toBe(1))
+    fire("offline")
+    fire("online")
+
+    expect(await settledWithin(engine.syncNow(), 1000)).toBe(true)
+    await settledWithin(stuck, 1000)
+    expect(await store.pendingCount()).toBe(0)
+    expect(server.pushCalls).toBe(1)
+  })
+
+  it("gives up on a request that never answers and retries, even with no network events", async () => {
+    const server = new FakeSyncServer()
+    const net = droppingFetch(server)
+    const { store, engine } = setup({ fetch: net.fetch, openSocket: () => null, requestTimeoutMs: 50, backoffBaseMs: 10, random: () => 1 })
+    engine.start()
+    await engine.syncNow()
+
+    net.state.hang = 1
+    await store.create("tasks", task)
+    await engine.syncNow()
+    expect(net.state.hung).toBe(1)
+    await vi.waitFor(async () => expect(await store.pendingCount()).toBe(0), { timeout: 1000 })
+    expect(server.pushCalls).toBe(1)
+  })
+
+  it("drops the WebSocket when the network goes and opens a fresh one when it is back", () => {
+    const sockets: ReturnType<typeof fakeSocket>[] = []
+    const { env, fire } = manualEnvironment()
+    const { engine } = setup({
+      fetch: new FakeSyncServer().fetch,
+      environment: env,
+      socketOrigin: "ws://x.test",
+      openSocket: () => {
+        const ws = fakeSocket()
+        sockets.push(ws)
+        return ws as unknown as WebSocket
+      },
+    })
+    engine.start()
+    sockets[0]?.open()
+    expect(engine.getStatus().connected).toBe(true)
+
+    // A socket cut by airplane mode may never report its close; going offline closes it.
+    fire("offline")
+    expect(sockets[0]?.closed).toBe(true)
+    expect(engine.getStatus().connected).toBe(false)
+
+    fire("online")
+    expect(sockets).toHaveLength(2)
+    sockets[1]?.open()
+    // The old socket's late close event must not knock out the new one.
+    sockets[0]?.fireClose()
+    expect(engine.getStatus().connected).toBe(true)
+    expect(sockets).toHaveLength(2)
+  })
+})
