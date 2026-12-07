@@ -47,9 +47,16 @@ export type EngineOptions = {
   debounceMs?: number
   /** First retry delay; doubles each attempt up to 60 s. */
   backoffBaseMs?: number
+  /**
+   * How long one API call may take before it is abandoned and retried (default 30 s), plus 1 s
+   * for every 20 kB of request body. React Native's Android HTTP client has no timeout of its own.
+   */
+  requestTimeoutMs?: number
 }
 
 const MAX_BACKOFF_MS = 60_000
+/** Extra time a large push gets: 1 ms per 20 bytes of body, i.e. 1 s per 20 kB. */
+const BODY_BYTES_PER_MS = 20
 
 /** "https://x" → "wss://x"; anything that is not an absolute http(s) URL → null. */
 function socketOriginFor(baseUrl: string): string | null {
@@ -87,6 +94,10 @@ export class SyncEngine {
   private debounceTimer: TimerHandle | null = null
   private socket: WebSocket | null = null
   private socketRetry = 0
+  /** Closes the current socket at once, without waiting for its close event. */
+  private closeSocket: (() => void) | null = null
+  /** Abort functions of the API calls in flight. */
+  private inflight = new Set<(reason: string) => void>()
   private stopped = true
   private cleanups: (() => void)[] = []
   private readonly fetchImpl: typeof fetch
@@ -95,6 +106,7 @@ export class SyncEngine {
   private readonly pollMs: number
   private readonly debounceMs: number
   private readonly backoffBaseMs: number
+  private readonly requestTimeoutMs: number
   private readonly env: Environment
   private readonly timers: Timers
   private readonly socketOrigin: string | null
@@ -109,6 +121,7 @@ export class SyncEngine {
     this.pollMs = opts.pollMs ?? 30_000
     this.debounceMs = opts.debounceMs ?? 500
     this.backoffBaseMs = opts.backoffBaseMs ?? 1000
+    this.requestTimeoutMs = opts.requestTimeoutMs ?? 30_000
     this.env = opts.environment ?? staticEnvironment
     this.timers = opts.timers ?? globalTimers
     this.socketOrigin = opts.socketOrigin === undefined ? socketOriginFor(this.baseUrl) : opts.socketOrigin
@@ -129,12 +142,23 @@ export class SyncEngine {
     if (!this.stopped) return
     this.stopped = false
     const kick = () => void this.syncNow()
+    // A network change can strand requests and the socket on a connection that is gone without
+    // a reset (airplane mode on Android): they would never answer, and a push that never answers
+    // holds back every later sync. So both directions abandon the calls in flight (they are
+    // retried; the server ignores a repeated push), and the socket is dropped when the network
+    // goes and opened afresh when it is back.
     const online = () => {
       this.set({ online: true })
+      this.attempt = 0
+      this.abortInflight("The connection changed. Trying again.")
       this.openSocket()
       kick()
     }
-    const offline = () => this.set({ online: false })
+    const offline = () => {
+      this.set({ online: false })
+      this.abortInflight("The connection was lost.")
+      this.dropSocket()
+    }
     this.cleanups.push(this.env.onOnline(online), this.env.onOffline(offline), this.env.onForeground(kick))
     this.cleanups.push(this.store.onLocalWrite(() => this.scheduleSoon()))
     this.pollTimer = this.timers.setInterval(() => {
@@ -151,8 +175,7 @@ export class SyncEngine {
     if (this.pollTimer) this.timers.clearInterval(this.pollTimer)
     if (this.retryTimer) this.timers.clearTimeout(this.retryTimer)
     if (this.debounceTimer) this.timers.clearTimeout(this.debounceTimer)
-    this.socket?.close()
-    this.socket = null
+    this.dropSocket()
   }
 
   /**
@@ -214,6 +237,8 @@ export class SyncEngine {
       const now = Date.now()
       await this.store.db.sync_state.put({ key: "last_sync_at", value: now })
       this.set({ lastSyncAt: now, lastError: null, online: true })
+      // A sync that worked shows the network does, even if the device said it was offline.
+      this.openSocket()
     } catch (e) {
       if (e instanceof HttpError && e.status === 401) {
         this.set({ needsSignIn: true, lastError: "Signed out. Sign in again to sync." })
@@ -240,15 +265,47 @@ export class SyncEngine {
     this.retryTimer = this.timers.setTimeout(() => void this.syncNow(), delay)
   }
 
+  /**
+   * One API call that always settles: it is abandoned after the timeout, or when the network
+   * changes (`abortInflight`), even if the fetch implementation ignores its abort signal.
+   */
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const auth = this.opts.headers ? await this.opts.headers() : {}
-    const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
-      ...init,
-      credentials: this.opts.credentials ?? "same-origin",
-      headers: { "content-type": "application/json", ...auth, ...(init?.headers ?? {}) },
+    const controller = new AbortController()
+    let abort: (reason: string) => void = () => undefined
+    const aborted = new Promise<never>((_, reject) => {
+      abort = (reason) => {
+        controller.abort()
+        reject(new Error(reason))
+      }
     })
-    if (!res.ok) throw new HttpError(res.status, `Sync failed (${res.status})`)
-    return (await res.json()) as T
+    const bodyBytes = typeof init?.body === "string" ? init.body.length : 0
+    const limit = this.requestTimeoutMs + Math.ceil(bodyBytes / BODY_BYTES_PER_MS)
+    const timer = this.timers.setTimeout(() => abort("The server took too long to answer."), limit)
+    this.inflight.add(abort)
+    const call = (async () => {
+      const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        ...init,
+        credentials: this.opts.credentials ?? "same-origin",
+        headers: { "content-type": "application/json", ...auth, ...(init?.headers ?? {}) },
+        signal: controller.signal,
+      })
+      if (!res.ok) throw new HttpError(res.status, `Sync failed (${res.status})`)
+      return (await res.json()) as T
+    })()
+    // Whichever loses the race settles unobserved; keep that from reporting an unhandled rejection.
+    call.catch(() => undefined)
+    aborted.catch(() => undefined)
+    try {
+      return await Promise.race([call, aborted])
+    } finally {
+      this.timers.clearTimeout(timer)
+      this.inflight.delete(abort)
+    }
+  }
+
+  private abortInflight(reason: string) {
+    for (const abort of [...this.inflight]) abort(reason)
   }
 
   private async pushAll(): Promise<void> {
@@ -316,23 +373,41 @@ export class SyncEngine {
     if (!ws) return
     this.socket = ws
     let ping: TimerHandle | null = null
+    const release = () => {
+      if (ping) this.timers.clearInterval(ping)
+      ping = null
+      this.socket = null
+      this.closeSocket = null
+      this.set({ connected: false })
+    }
+    this.closeSocket = () => {
+      release()
+      ws.close()
+    }
     ws.onopen = () => {
+      if (this.socket !== ws) return
       this.socketRetry = 0
       this.set({ connected: true })
       ping = this.timers.setInterval(() => ws.readyState === 1 && ws.send("ping"), 45_000)
       void this.syncNow()
     }
     ws.onmessage = (ev) => {
-      if (typeof ev.data === "string" && ev.data.startsWith("{")) void this.syncNow()
+      if (this.socket === ws && typeof ev.data === "string" && ev.data.startsWith("{")) void this.syncNow()
     }
     ws.onclose = () => {
-      if (ping) this.timers.clearInterval(ping)
-      this.socket = null
-      this.set({ connected: false })
+      // A socket the engine already dropped (offline, stop) reports its close late. Ignore it,
+      // so it cannot knock out the socket opened after it.
+      if (this.socket !== ws) return
+      release()
       if (this.stopped || this.status.needsSignIn) return
       const delay = this.backoffDelay(this.socketRetry++)
       this.timers.setTimeout(() => this.openSocket(), delay)
     }
     ws.onerror = () => ws.close()
+  }
+
+  /** Close the socket now, without waiting for its close event and without reconnecting. */
+  private dropSocket() {
+    this.closeSocket?.()
   }
 }
