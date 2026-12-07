@@ -112,7 +112,12 @@ export function SettingsPage() {
         </div>
 
         <SignOutButton />
+
+        <p className="t-meta text-center">Version {appBuild}</p>
       </div>
     </>
   )
 }
+
+// Undefined in unit tests, which do not go through the Vite build.
+const appBuild = typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "dev"

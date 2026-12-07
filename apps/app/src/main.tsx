@@ -23,4 +23,21 @@ createRoot(root).render(
   </StrictMode>,
 )
 
-registerSW({ immediate: true })
+// The browser only looks for a new version when a page loads. A tab or installed app left open
+// for days would keep the old one, so also check when the app comes back into view and every hour.
+// A new version installs, takes over and reloads the page (registerType "autoUpdate").
+const UPDATE_CHECK_MS = 60 * 60 * 1000
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, registration) {
+    if (!registration) return
+    const check = () => {
+      if (!navigator.onLine) return
+      registration.update().catch((error: unknown) => console.warn("update check failed", error))
+    }
+    setInterval(check, UPDATE_CHECK_MS)
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") check()
+    })
+  },
+})
