@@ -16,6 +16,7 @@ import { SyncPanel } from "../ui/settings/sync-panel"
 import { applyTheme, type ThemeChoice } from "../ui/settings/theme"
 import { useSyncLabel } from "../ui/shell/use-sync-label"
 import { BackLink } from "../ui/back-link"
+import { SENSITIVITY_OPTIONS, usePenState } from "../ui/notebook/pen-settings"
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: "system", label: "System" },
@@ -31,6 +32,7 @@ export function SettingsPage() {
   const sync = useSyncLabel()
   const zones = useMemo(() => timeZoneChoices(timeZone), [timeZone])
   const theme = settings?.theme ?? "system"
+  const [pen, setPen] = usePenState()
 
   return (
     <>
@@ -75,6 +77,15 @@ export function SettingsPage() {
           </Field>
         </section>
 
+        <section className="enter enter-3 flex flex-col gap-2">
+          <SectionLabel>Pen</SectionLabel>
+          <div className="field">
+            <span className="field-label">Pressure sensitivity</span>
+            <SegmentedControl label="Pen pressure sensitivity" value={pen.sensitivity} options={SENSITIVITY_OPTIONS} onChange={(v) => setPen({ sensitivity: v })} />
+            <span className="field-hint">For pens that sense pressure. High makes light strokes bolder. This device only.</span>
+          </div>
+        </section>
+
         <div className="enter enter-4">
           <NotificationsSection />
         </div>
@@ -101,7 +112,12 @@ export function SettingsPage() {
         </div>
 
         <SignOutButton />
+
+        <p className="t-meta text-center">Version {appBuild}</p>
       </div>
     </>
   )
 }
+
+// Undefined in unit tests, which do not go through the Vite build.
+const appBuild = typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "dev"

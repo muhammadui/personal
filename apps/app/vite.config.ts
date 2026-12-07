@@ -2,8 +2,19 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
+import { execSync } from "node:child_process"
+
+function buildId(): string {
+  try {
+    return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim()
+  } catch {
+    return "dev"
+  }
+}
 
 export default defineConfig({
+  // Shown in Settings so anyone can tell which version a device is running.
+  define: { __APP_BUILD__: JSON.stringify(buildId()) },
   plugins: [
     react(),
     tailwindcss(),

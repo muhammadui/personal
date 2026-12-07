@@ -6,6 +6,7 @@ import {
   editedLabel,
   folderPath,
   isOpenableNote,
+  TEXT_NOTE_KINDS,
   moveNoteToFolder,
   setReminder,
   tagsForNote,
@@ -57,7 +58,7 @@ export function NoteScreen({ noteId }: { noteId: string }) {
   }, [])
 
   useEffect(() => {
-    if (note && !note.deleted_at && isOpenableNote(note)) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
+    if (note && !note.deleted_at && isOpenableNote(note, TEXT_NOTE_KINDS)) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
     // Only when a note is opened, not on every change to it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, note?.id])
@@ -73,7 +74,7 @@ export function NoteScreen({ noteId }: { noteId: string }) {
     )
   }
   // A kind of note from a newer version of the app (e.g. a notebook): not opened here.
-  if (!isOpenableNote(note)) {
+  if (!isOpenableNote(note, TEXT_NOTE_KINDS)) {
     return (
       <Screen header={<BackHeader label="Notes" />}>
         <EmptyState icon={(c) => <FileText size={24} strokeWidth={2} color={c} />} title={note.title || "Untitled"}>

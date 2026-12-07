@@ -25,6 +25,7 @@ import {
 } from "./screen-queries"
 import { Store } from "./store"
 import { deleteList } from "./list-actions"
+import { addPage, createNotebook, deletePage } from "../notebook/notebook"
 
 const cleanup: (() => Promise<void>)[] = []
 afterEach(async () => {
@@ -155,6 +156,21 @@ describe("task changes", () => {
     expect((await trashItems(db)).map((i) => i.id)).toEqual([id])
     await restoreTrashItem(store, { id, kind: "task" })
     expect((await db.tasks.get(id))?.deleted_at).toBeFalsy()
+  })
+
+  it("a deleted notebook page shows in Trash as 'Page N of <notebook>' and restores", async () => {
+    const { store, db } = device()
+    const { noteId, pageId } = await createNotebook(store, { title: "Biology" })
+    const second = await addPage(store, noteId)
+    if (!second.ok) throw new Error(second.message)
+    await deletePage(store, second.value)
+    expect(await trashItems(db)).toMatchObject([{ id: second.value, kind: "page", title: "Page 2 of Biology" }])
+    await restoreTrashItem(store, { id: second.value, kind: "page" })
+    expect((await db.note_pages.get(second.value))?.deleted_at).toBeFalsy()
+    // Pages of a notebook that is itself in Trash come back with the notebook, so they are not listed.
+    await deletePage(store, pageId)
+    await store.remove("notes", noteId)
+    expect((await trashItems(db)).map((i) => i.kind)).toEqual(["note"])
   })
 })
 
