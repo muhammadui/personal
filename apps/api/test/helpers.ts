@@ -5,7 +5,7 @@ import { createAuth, userIdFromCookieCache } from "../src/auth/auth"
 import { createDb, type Db } from "../src/db/client"
 import type { EmailMessage } from "../src/email"
 
-const ADMIN_URL = process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://postgres:postgres@localhost:54329/postgres"
+export const ADMIN_URL = process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://postgres:postgres@localhost:54329/postgres"
 export const APP_URL = "http://localhost:8787"
 export const OWNER_URL = ADMIN_URL.replace(/\/[^/]+$/, "/personal_test")
 export const APP_DB_URL = OWNER_URL.replace(/\/\/[^@]+@/, "//personal_app:personal_app@")
@@ -46,8 +46,8 @@ export function prehash(password: string): string {
 
 export type TestServer = ReturnType<typeof createTestServer>
 
-export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: boolean; routeRateLimit?: (key: string) => Promise<boolean> } = {}) {
-  const db: Db = createDb(APP_DB_URL, { max: 4 })
+export function createTestServer(opts: { allowedEmails?: string[]; rateLimit?: boolean; routeRateLimit?: (key: string) => Promise<boolean>; /** Another database (the backup drill). */ dbUrl?: string } = {}) {
+  const db: Db = createDb(opts.dbUrl ?? APP_DB_URL, { max: 4 })
   const emails: EmailMessage[] = []
   const hub = new FakeHub()
   const deferred: Promise<unknown>[] = []
