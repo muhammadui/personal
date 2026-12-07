@@ -2,7 +2,11 @@ import type { EditorCommand, EditorFormatState } from "@personal/core"
 import {
   activeReminderFor,
   cancelReminder,
+  docPlainText,
   dueLabel,
+  fillFromBuiltIn,
+  fillFromTemplate,
+  templateById,
   editedLabel,
   folderPath,
   isOpenableNote,
@@ -12,9 +16,10 @@ import {
   tagsForNote,
   unlockedKey,
   type Stored,
+  type TemplateId,
 } from "@personal/client"
 import { useRouter } from "expo-router"
-import { Bell, CloudOff, Ellipsis, FileText, FolderInput, Hash, Lock, Pin, PinOff, Trash2 } from "lucide-react-native"
+import { Bell, CloudOff, Ellipsis, FileStack, FileText, FolderInput, Hash, Lock, Pin, PinOff, Trash2 } from "lucide-react-native"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -24,6 +29,7 @@ import { FormatBar } from "../editor/format-bar"
 import { NoteWebEditor, type NoteWebEditorHandle } from "../editor/note-web-editor"
 import { useNoteDoc } from "../editor/use-note-doc"
 import { LockedNoteScreen } from "../notes/locked-note-screen"
+import { TemplateSheet } from "../notes/template-sheet"
 import { DueSheet } from "../pickers/due-sheet"
 import { FolderPickerSheet } from "../pickers/folder-picker-sheet"
 import { TagPickerSheet } from "../pickers/tag-picker-sheet"
@@ -87,7 +93,7 @@ export function NoteScreen({ noteId }: { noteId: string }) {
   return <NoteEditorScreen note={note} cryptoKey={note.locked ? key : undefined} onBack={back} />
 }
 
-type OpenSheet = null | "menu" | "tags" | "folder" | "reminder"
+type OpenSheet = null | "menu" | "tags" | "folder" | "reminder" | "template"
 
 function NoteEditorScreen({ note, cryptoKey, onBack }: { note: Stored<"notes">; cryptoKey: CryptoKey | undefined; onBack: () => void }) {
   const t = useTheme()
@@ -105,6 +111,17 @@ function NoteEditorScreen({ note, cryptoKey, onBack }: { note: Stored<"notes">; 
   const [sheet, setSheet] = useState<OpenSheet>(null)
   const reminder = useLiveQuery(() => activeReminderFor(store.db, note.id), [store, note.id], undefined)
   const tags = useLiveQuery(() => tagsForNote(store.db, note.id), [store, note.id], [] as Stored<"tags">[])
+  /** An empty note offers the templates (R0-7); a locked note never does. */
+  const [docEmpty, setDocEmpty] = useState(false)
+  const doc = state.status === "ready" ? state.doc : null
+  useEffect(() => {
+    if (!doc) return
+    const check = () => setDocEmpty(docPlainText(doc) === "")
+    check()
+    doc.on("update", check)
+    return () => doc.off("update", check)
+  }, [doc])
+  const canTemplate = docEmpty && !note.locked
 
   /** Every typed edit is in the store and the title is written: before leaving or backgrounding. */
   const flush = useCallback(async () => {
@@ -137,6 +154,14 @@ function NoteEditorScreen({ note, cryptoKey, onBack }: { note: Stored<"notes">; 
   const path = folderPath(folders, note.folder_id)
   const pathText = path.map((f) => f.name).join(" / ")
   const offline = !sync.online || sync.needsSignIn
+
+  const pickTemplate = async (pick: { builtIn: Exclude<TemplateId, "blank"> } | { own: string }) => {
+    setSheet(null)
+    if (!doc) return
+    const r = "builtIn" in pick ? fillFromBuiltIn(doc, templateById(pick.builtIn).build(new Date(), timeZone)!) : await fillFromTemplate(store, pick.own, doc)
+    if (!r.ok) showToast({ message: r.message })
+    else haptic("tap")
+  }
 
   const remove = async () => {
     setSheet(null)
@@ -199,6 +224,18 @@ function NoteEditorScreen({ note, cryptoKey, onBack }: { note: Stored<"notes">; 
             {reminder ? (
               <Text style={[t.type.meta, { color: t.color.textAccent }]}>Reminder {dueLabel(reminder.fire_at, true, now, timeZone)}</Text>
             ) : null}
+            {canTemplate ? (
+              <Pressable
+                accessibilityRole="button"
+                testID="note-template"
+                onPress={() => setSheet("template")}
+                hitSlop={10}
+                style={({ pressed }) => ({ height: 24, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6, marginLeft: -6, borderRadius: t.radius.sm, backgroundColor: pressed ? t.color.surfaceSunken : "transparent" })}
+              >
+                <FileStack size={14} strokeWidth={2} color={t.color.textAccent} />
+                <Text style={[t.type.meta, { fontSize: 13, fontFamily: t.type.bodyStrong.fontFamily, color: t.color.textAccent }]}>Start from a template</Text>
+              </Pressable>
+            ) : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
               {tags.map((tag) => (
                 <View key={tag.id} style={{ height: 24, paddingHorizontal: 8, borderRadius: t.radius.sm, backgroundColor: t.color.tintBlue, justifyContent: "center" }}>
@@ -239,11 +276,13 @@ function NoteEditorScreen({ note, cryptoKey, onBack }: { note: Stored<"notes">; 
             setSheet(null)
             void store.update("notes", note.id, { pinned: !note.pinned })
           }} />
+          {canTemplate ? <RowButton label="Start from a template" icon={(c) => <FileStack {...I} color={c} />} onPress={() => setSheet("template")} /> : null}
           <RowButton label="Move to folder" testID="note-move" value={pathText || "None"} icon={(c) => <FolderInput {...I} color={c} />} onPress={() => setSheet("folder")} />
           <RowButton label="Tags" value={tags.length ? tags.map((x) => `#${x.name}`).join(" ") : "None"} icon={(c) => <Hash {...I} color={c} />} onPress={() => setSheet("tags")} />
           <RowButton label="Move to Trash" danger chevron={false} icon={(c) => <Trash2 {...I} color={c} />} onPress={() => void remove()} />
         </List>
       </Sheet>
+      <TemplateSheet open={sheet === "template"} onClose={() => setSheet(null)} onPickBuiltIn={(id) => void pickTemplate({ builtIn: id })} onPickOwn={(id) => void pickTemplate({ own: id })} />
       {sheet === "tags" ? <TagPickerSheet open onClose={() => setSheet(null)} kind="note" itemId={note.id} /> : null}
       <FolderPickerSheet
         open={sheet === "folder"}
