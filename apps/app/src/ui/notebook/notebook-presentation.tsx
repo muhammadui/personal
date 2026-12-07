@@ -1,21 +1,41 @@
-import { loadDoc, pageRenderModel, pageSizeOf, type Stored, type Store } from "@personal/client"
+import { loadDoc, pageRenderModel, pageSizeOf, type PageRenderModel, type Stored, type Store } from "@personal/client"
 import { IconButton, cx, useOverlay } from "@personal/ui"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { renderPageToCanvas } from "./page-renderer"
+import { frameOf, PageRenderer, renderPageToCanvas } from "./page-renderer"
 
 const SWIPE_PX = 50
 const MAX_DOTS = 12
 const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown", "PageDown", " "])
 const PREV_KEYS = new Set(["ArrowLeft", "ArrowUp", "PageUp"])
 
-/** One page drawn read-only, as large as fits the stage. */
+/** One page drawn read-only, as large as fits the stage. A whiteboard shows all its content. */
 function StaticPage({ store, page, cryptoKey, label }: { store: Store; page: Stored<"note_pages">; cryptoKey: CryptoKey | undefined; label: string }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const [loaded, setLoaded] = useState<{ model: PageRenderModel; renderer: PageRenderer; width_pt: number; height_pt: number } | null>(null)
   const [fit, setFit] = useState<{ w: number; h: number } | null>(null)
-  const { width_pt, height_pt } = pageSizeOf(page)
 
+  useEffect(() => {
+    let live = true
+    void loadDoc(store, page.id, cryptoKey).then(
+      (doc) => {
+        const model = pageRenderModel(doc)
+        doc.destroy()
+        if (!live) return
+        const renderer = new PageRenderer()
+        const frame = frameOf(page, model, renderer)
+        setLoaded({ model, renderer, width_pt: frame.width_pt, height_pt: frame.height_pt })
+      },
+      (e: unknown) => console.error("Could not show page", e),
+    )
+    return () => {
+      live = false
+    }
+  }, [store, page, cryptoKey])
+
+  const width_pt = loaded?.width_pt ?? pageSizeOf(page).width_pt
+  const height_pt = loaded?.height_pt ?? pageSizeOf(page).height_pt
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -30,19 +50,9 @@ function StaticPage({ store, page, cryptoKey, label }: { store: Store; page: Sto
   }, [width_pt, height_pt])
 
   useEffect(() => {
-    if (!fit) return
-    let live = true
-    void loadDoc(store, page.id, cryptoKey).then(
-      (doc) => {
-        if (live && canvas.current) renderPageToCanvas(canvas.current, page, pageRenderModel(doc), fit.w, Math.min(3, window.devicePixelRatio || 1))
-        doc.destroy()
-      },
-      (e: unknown) => console.error("Could not show page", e),
-    )
-    return () => {
-      live = false
-    }
-  }, [store, page, cryptoKey, fit])
+    if (!fit || !loaded || !canvas.current) return
+    renderPageToCanvas(canvas.current, page, loaded.model, fit.w, Math.min(3, window.devicePixelRatio || 1), loaded.renderer)
+  }, [page, loaded, fit])
 
   return (
     <div ref={box} className="flex h-full w-full items-center justify-center">

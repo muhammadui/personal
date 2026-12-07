@@ -1,5 +1,5 @@
 import { type Stored } from "@personal/client"
-import { SegmentedControl, Sheet } from "@personal/ui"
+import { SegmentedControl, Sheet, Switch } from "@personal/ui"
 import { FileDown, FolderInput, Lock, LockOpen, Presentation, Star, Trash2 } from "lucide-react"
 import { CoverPicker } from "./paper-picker"
 import { SENSITIVITY_OPTIONS, usePenState } from "./pen-settings"
@@ -49,10 +49,28 @@ export function NotebookActionsSheet({ open, onClose, note, folderLabel, pageCou
         )}
         <SheetRow icon={<Trash2 {...ICON} />} label={`Delete ${noun}`} detail="Moves to Trash for 30 days" danger onClick={onDelete} />
       </div>
-      <div className="field pb-2">
+      <div className="field">
         <span className="field-label">Pen pressure sensitivity</span>
         <SegmentedControl label="Pen pressure sensitivity" value={pen.sensitivity} options={SENSITIVITY_OPTIONS} onChange={(v) => setPen({ sensitivity: v })} />
         <span className="field-hint">For pens that sense pressure. This device only.</span>
+      </div>
+      <div className="flex min-h-[56px] items-center justify-between gap-3">
+        <span className="flex flex-col">
+          <span className="t-body-strong">Hold to make shapes</span>
+          <span className="t-meta" style={{ fontSize: 12 }}>
+            Draw a line, box, circle, triangle or arrow and hold still at the end to tidy it.
+          </span>
+        </span>
+        <Switch checked={pen.shapeSnap} label="Hold to make shapes" onChange={(on: boolean) => setPen({ shapeSnap: on })} />
+      </div>
+      <div className="flex min-h-[56px] items-center justify-between gap-3 pb-2">
+        <span className="flex flex-col">
+          <span className="t-body-strong">Scribble to erase</span>
+          <span className="t-meta" style={{ fontSize: 12 }}>
+            Scribble back and forth over ink with the pen to rub it out.
+          </span>
+        </span>
+        <Switch checked={pen.scribbleErase} label="Scribble to erase" onChange={(on: boolean) => setPen({ scribbleErase: on })} />
       </div>
     </Sheet>
   )

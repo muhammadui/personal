@@ -1,4 +1,4 @@
-import { pageSizeOf, type Stored } from "@personal/client"
+import { pageSizeOf, tabLabel, type Stored } from "@personal/client"
 import { cx } from "@personal/ui"
 import { Bookmark, Plus } from "lucide-react"
 import { useState } from "react"
@@ -45,7 +45,7 @@ export function PageStrip({ pages, currentId, thumbs, bookmarkedOnly, onSelect, 
             type="button"
             className={cx("nb-thumb", p.id === currentId && "is-current", over === p.id && dragging !== p.id && "is-drop")}
             style={{ aspectRatio: `${size.width_pt} / ${size.height_pt}` }}
-            aria-label={`Page ${n}${p.bookmarked ? ", bookmarked" : ""}`}
+            aria-label={`Page ${n}${p.bookmarked ? ", bookmarked" : ""}${p.tab_colour ? `, ${(tabLabel(p.tab_colour) ?? "").toLowerCase()} tab` : ""}`}
             aria-current={p.id === currentId ? "page" : undefined}
             data-page-id={p.id}
             draggable={!locked}
@@ -73,6 +73,7 @@ export function PageStrip({ pages, currentId, thumbs, bookmarkedOnly, onSelect, 
             }}
           >
             {url ? <img src={url} alt="" draggable={false} /> : null}
+            {p.tab_colour ? <span className="nb-thumb-tab" aria-hidden style={{ background: `var(--${p.tab_colour}, var(--ink-muted))` }} /> : null}
             {p.bookmarked ? (
               <span className="nb-thumb-mark" aria-hidden>
                 <Bookmark size={16} strokeWidth={2} fill="currentColor" />

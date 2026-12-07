@@ -1,5 +1,6 @@
 import {
   addPage,
+  applyTemplate,
   deletePage,
   folderPath,
   listPages,
@@ -9,14 +10,17 @@ import {
   removeNotebookLock,
   restorePage,
   setBookmark,
+  templateSize,
   unlockedKey,
   unlockNotebook,
   type Stored,
+  type WhiteboardTemplateId,
 } from "@personal/client"
 import { Button, Chip, Dialog, IconButton, SyncStatus } from "@personal/ui"
 import { useNavigate, useSearch } from "@tanstack/react-router"
-import { Bookmark, BookmarkCheck, ChevronLeft, Lock, MoreHorizontal, Redo2, StickyNote, Undo2 } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { Bookmark, BookmarkCheck, ChevronLeft, Lock, MoreHorizontal, Redo2, Settings2, Undo2 } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { UNITS_PER_PT } from "@personal/core"
 import { useStore } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
 import { FolderPickerSheet } from "../folders/folder-picker-sheet"
@@ -27,12 +31,13 @@ import { useToast } from "../shell/toast-provider"
 import { useSyncLabel } from "../shell/use-sync-label"
 import { NotebookActionsSheet } from "./notebook-actions-sheet"
 import { NotebookPresentation } from "./notebook-presentation"
-import { PageCanvas } from "./page-canvas"
+import { PageCanvas, type CanvasApi } from "./page-canvas"
 import { PageSheet } from "./page-sheet"
 import { PageStrip } from "./page-strip"
 import { usePageThumbs } from "./page-thumbs"
 import { usePenState } from "./pen-settings"
-import { PenToolbar } from "./pen-toolbar"
+import { PenToolbar, TOOL_HINTS } from "./pen-toolbar"
+import { StickerSheet } from "./sticker-sheet"
 import { usePageDocs } from "./use-page-docs"
 
 /** Let React unmount the canvas (and close its page docs) before the stored updates are rewritten. */
@@ -66,6 +71,8 @@ export function NotebookView({ note }: { note: Stored<"notes"> }) {
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false)
   const [title, setTitle] = useState(note.title)
   const [undoState, setUndoState] = useState({ undo: false, redo: false })
+  const [stickers, setStickers] = useState(false)
+  const canvasApi = useRef<CanvasApi | null>(null)
 
   useEffect(() => setTitle(note.title), [note.title])
   useEffect(() => {
@@ -232,6 +239,14 @@ export function NotebookView({ note }: { note: Stored<"notes"> }) {
     back()
   }
 
+  const addTemplate = (id: WhiteboardTemplateId) => {
+    const doc = docs.doc
+    const centre = canvasApi.current?.centre()
+    if (!doc || !centre) return
+    const size = templateSize(id)
+    applyTemplate(doc, id, { x: Math.round(centre.x - (size.w * UNITS_PER_PT) / 2), y: Math.round(centre.y - (size.h * UNITS_PER_PT) / 2) })
+  }
+
   const pageLabel = whiteboard ? "Whiteboard" : `Page ${index + 1} of ${list.length}`
 
   return (
@@ -263,7 +278,7 @@ export function NotebookView({ note }: { note: Stored<"notes"> }) {
           </IconButton>
         ) : null}
         <IconButton plain large label={whiteboard ? "Board options" : "Page options"} onClick={() => setPageMenu(true)} disabled={!page}>
-          <StickyNote size={20} strokeWidth={2} aria-hidden />
+          <Settings2 size={20} strokeWidth={2} aria-hidden />
         </IconButton>
         <IconButton plain large label="More" onClick={() => setMenu(true)}>
           <MoreHorizontal size={20} strokeWidth={2} aria-hidden />
@@ -284,7 +299,7 @@ export function NotebookView({ note }: { note: Stored<"notes"> }) {
 
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-5">
         <div className="md:sticky md:top-4 md:z-10">
-          <PenToolbar pen={pen} onChange={setPen} className="nb-tools-vertical" />
+          <PenToolbar pen={pen} onChange={setPen} className="nb-tools-vertical" whiteboard={whiteboard} onStickers={() => setStickers(true)} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="nb-sheet-page mx-auto" style={{ maxWidth: whiteboard ? undefined : 820 }}>
@@ -293,11 +308,14 @@ export function NotebookView({ note }: { note: Stored<"notes"> }) {
             ) : docs.failed ? (
               <p className="p-6 text-base text-faint">This page can't be opened on this device.</p>
             ) : page && docs.doc ? (
-              <PageCanvas key={page.id} doc={docs.doc} page={page} pen={pen} label={pageLabel} onError={(message) => showToast({ message })} />
+              <PageCanvas key={page.id} doc={docs.doc} page={page} pen={pen} onPenChange={setPen} label={pageLabel} endless={whiteboard} apiRef={canvasApi} onError={(message) => showToast({ message })} />
             ) : (
               <div style={{ aspectRatio: "595 / 842" }} aria-busy="true" />
             )}
           </div>
+          <p className="t-meta mt-2 text-center" style={{ fontSize: 12 }} aria-live="polite" data-testid="tool-hint">
+            {TOOL_HINTS[pen.tool]}
+          </p>
         </div>
         {!whiteboard ? (
           <aside aria-label="Page strip" className="flex flex-col gap-2 md:w-[104px] md:shrink-0">
@@ -331,6 +349,7 @@ export function NotebookView({ note }: { note: Stored<"notes"> }) {
           onMoveEarlier={() => void move(page.id, list[index - 2]?.id ?? null)}
           onMoveLater={() => list[index + 1] && void move(page.id, list[index + 1]!.id)}
           onDelete={() => void removePage()}
+          {...(whiteboard ? { onTemplate: addTemplate } : {})}
         />
       ) : null}
       <NotebookActionsSheet
@@ -366,6 +385,7 @@ export function NotebookView({ note }: { note: Stored<"notes"> }) {
           setConfirmDelete(true)
         }}
       />
+      <StickerSheet open={stickers} onClose={() => setStickers(false)} value={pen.sticker} onPick={(id) => setPen({ sticker: id, tool: "sticker" })} />
       <NotebookPresentation open={presenting} onClose={() => setPresenting(false)} store={store} pages={list} startAt={Math.max(0, index)} cryptoKey={note.locked ? key : undefined} />
       <FolderPickerSheet
         open={moving}

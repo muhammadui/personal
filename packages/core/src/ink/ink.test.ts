@@ -247,4 +247,11 @@ describe("stroke keys, palette and render options", { timeout: 600_000 }, () => 
     expect(inkColourIndex("ink")).toBe(0)
     expect(Object.keys(INK_RENDER_OPTIONS[1]!).sort()).toEqual(["highlighter", "marker", "pen", "pencil"])
   })
+
+  it("render version 2 keeps every version 1 set and adds the even shape line", () => {
+    const v1 = INK_RENDER_OPTIONS[1]!
+    const v2 = INK_RENDER_OPTIONS[2]!
+    for (const k of ["pen", "pencil", "highlighter", "marker"] as const) expect(v2[k]).toEqual(v1[k])
+    expect(v2.shape).toEqual({ thinning: 0, smoothing: 0, streamline: 0, simulatePressure: false, multiply: false })
+  })
 })

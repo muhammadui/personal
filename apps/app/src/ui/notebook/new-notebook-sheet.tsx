@@ -1,4 +1,4 @@
-import { COVERS, createNotebook, type NotebookKind, type Paper } from "@personal/client"
+import { COVERS, createNotebook, createWhiteboard, WHITEBOARD_TEMPLATES, type NotebookKind, type Paper, type WhiteboardTemplateId } from "@personal/client"
 import { Button, Field, SegmentedControl, Sheet, TextInput } from "@personal/ui"
 import { useEffect, useState, type FormEvent } from "react"
 import { useStore } from "../../data/session"
@@ -18,6 +18,7 @@ export function NewNotebookSheet({ open, onClose, folderId, onCreated }: Props) 
   const [kind, setKind] = useState<NotebookKind>("notebook")
   const [paper, setPaper] = useState<Paper>("lined")
   const [cover, setCover] = useState(COVERS[0]!.id)
+  const [template, setTemplate] = useState<WhiteboardTemplateId>("blank")
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -26,6 +27,7 @@ export function NewNotebookSheet({ open, onClose, folderId, onCreated }: Props) 
     setKind("notebook")
     setPaper("lined")
     setCover(COVERS[0]!.id)
+    setTemplate("blank")
     setBusy(false)
   }, [open])
 
@@ -33,13 +35,10 @@ export function NewNotebookSheet({ open, onClose, folderId, onCreated }: Props) 
     e.preventDefault()
     setBusy(true)
     try {
-      const { noteId } = await createNotebook(store, {
-        kind,
-        title: title.trim(),
-        folderId,
-        ...(kind === "notebook" ? { paper } : {}),
-        cover: kind === "notebook" ? cover : null,
-      })
+      const { noteId } =
+        kind === "whiteboard"
+          ? await createWhiteboard(store, { title: title.trim(), folderId, template })
+          : await createNotebook(store, { kind, title: title.trim(), folderId, paper, cover })
       onClose()
       onCreated(noteId)
     } finally {
@@ -75,7 +74,22 @@ export function NewNotebookSheet({ open, onClose, folderId, onCreated }: Props) 
             </div>
           </>
         ) : (
-          <p className="t-meta">One large board to sketch and plan on. It syncs like any note.</p>
+          <div className="field">
+            <span className="field-label" id="template-label">
+              Start with
+            </span>
+            <div role="radiogroup" aria-labelledby="template-label" className="grid grid-cols-2 gap-2">
+              {WHITEBOARD_TEMPLATES.map((t) => (
+                <button key={t.id} type="button" role="radio" aria-checked={template === t.id} className="nb-template-opt" onClick={() => setTemplate(t.id)}>
+                  <span className="t-body-strong">{t.label}</span>
+                  <span className="t-meta" style={{ fontSize: 12 }}>
+                    {t.description}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <span className="field-hint">An endless board for sticky notes, text and drawing. It syncs like any note.</span>
+          </div>
         )}
         <div className="flex gap-2.5">
           <Button size="xl" className="flex-1" onClick={onClose}>

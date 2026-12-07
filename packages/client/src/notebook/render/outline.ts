@@ -1,4 +1,4 @@
-import { CURRENT_RENDER_VERSION, INK_RENDER_OPTIONS, type Affine, type CutV1, type OutlineOptions, type StrokeV1 } from "@personal/core"
+import { CURRENT_RENDER_VERSION, INK_RENDER_OPTIONS, type Affine, type CutV1, type OutlineKind, type OutlineOptions, type StrokeV1 } from "@personal/core"
 import { getStroke } from "perfect-freehand"
 import polygonClipping from "polygon-clipping"
 
@@ -21,13 +21,60 @@ export type Bounds = { minX: number; minY: number; maxX: number; maxY: number }
 
 export const EMPTY_BOUNDS: Bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
 
-type ToolName = keyof (typeof INK_RENDER_OPTIONS)[1]
+/** Is this a shape stroke (line, polyline, rect, ellipse, arrow) rather than hand-drawn ink? */
+export function isShapeTool(tool: StrokeV1["tool"]): boolean {
+  return tool === "line" || tool === "polyline" || tool === "rect" || tool === "ellipse" || tool === "arrow"
+}
 
-/** The outline options for a stroke. Unknown (future) render versions fall back to the current one; shape tools use the pen's. */
+/** The outline options for a stroke. Unknown (future) render versions fall back to the current one. */
 export function outlineOptions(stroke: Pick<StrokeV1, "tool" | "renderVersion">): OutlineOptions {
   const table = INK_RENDER_OPTIONS[stroke.renderVersion] ?? INK_RENDER_OPTIONS[CURRENT_RENDER_VERSION]!
-  const tool: ToolName = stroke.tool === "pencil" || stroke.tool === "highlighter" || stroke.tool === "marker" ? stroke.tool : "pen"
-  return table[tool]
+  const kind: OutlineKind =
+    stroke.tool === "pencil" || stroke.tool === "highlighter" || stroke.tool === "marker" ? stroke.tool : isShapeTool(stroke.tool) ? "shape" : "pen"
+  return table[kind] ?? table.pen
+}
+
+/** Arrow heads (R1-5): two barbs at ±28° from the tip, 3.5 stroke widths long and at least 6 pt. FROZEN: old arrows never reshape. */
+export const ARROW_HEAD_ANGLE = (28 * Math.PI) / 180
+export function arrowHeadLength(width: number): number {
+  return Math.max(120, width * 3.5)
+}
+
+/** The head of an arrow stroke as [barb, tip, barb], from its last segment; null when it has no direction. */
+export function arrowHead(stroke: StrokeV1, widthScale = 1): Point[] | null {
+  const pts = stroke.points
+  const tip = pts[pts.length - 1]
+  if (!tip) return null
+  let from: { x: number; y: number } | null = null
+  for (let i = pts.length - 2; i >= 0; i--) {
+    if (pts[i]!.x !== tip.x || pts[i]!.y !== tip.y) {
+      from = pts[i]!
+      break
+    }
+  }
+  if (!from) return null
+  const a = Math.atan2(tip.y - from.y, tip.x - from.x) + Math.PI
+  const len = arrowHeadLength(stroke.width * (widthScale > 0 ? widthScale : 1))
+  const barb = (da: number): Point => [tip.x + Math.cos(a + da) * len, tip.y + Math.sin(a + da) * len]
+  return [barb(ARROW_HEAD_ANGLE), [tip.x, tip.y], barb(-ARROW_HEAD_ANGLE)]
+}
+
+/**
+ * Every outline ring of a stroke, in stroke-local units: one for ink and most shapes, two for an
+ * arrow (shaft and head). A closed shape (rect, ellipse, triangle) runs back over its first
+ * segment so the join has no gap. Rings are filled together with the nonzero rule.
+ */
+export function strokeOutlines(stroke: StrokeV1, widthScale = 1, last = true): Ring[] {
+  if (stroke.closed && stroke.points.length > 2) {
+    const pts = [...stroke.points, stroke.points[0]!, stroke.points[1]!]
+    return [strokeOutline({ ...stroke, points: pts }, widthScale, last)]
+  }
+  const main = strokeOutline(stroke, widthScale, last)
+  if (stroke.tool !== "arrow") return [main]
+  const head = arrowHead(stroke, widthScale)
+  if (!head) return [main]
+  const ring = strokeOutline({ ...stroke, points: head.map(([x, y]) => ({ x, y })) }, widthScale, true)
+  return ring.length >= 3 ? [main, ring] : [main]
 }
 
 /**
@@ -84,12 +131,20 @@ function fromClipping(mp: polygonClipping.MultiPolygon): Shape {
   return mp.map((poly) => poly.map((ring) => open(ring as Ring)))
 }
 
-/** Outline minus every cut. Returns null when nothing is cut (draw the raw outline, nonzero fill). */
-export function subtractCuts(outline: Ring, cuts: readonly CutV1[]): Shape | null {
-  if (cuts.length === 0 || outline.length < 3) return null
+const isRingList = (o: Ring | Ring[]): o is Ring[] => Array.isArray(o[0]?.[0])
+
+/** Outline (one ring, or the rings of `strokeOutlines`) minus every cut. Returns null when nothing is cut (draw the raw outline, nonzero fill). */
+export function subtractCuts(outline: Ring | Ring[], cuts: readonly CutV1[]): Shape | null {
+  const rings = (isRingList(outline) ? outline : [outline]).filter((r) => r.length >= 3)
+  if (cuts.length === 0 || rings.length === 0) return null
   const clips = cuts.map((c) => [closed(cutOutline(c))] as polygonClipping.Polygon)
   try {
-    return fromClipping(polygonClipping.difference([closed(outline)] as polygonClipping.Polygon, ...clips))
+    // Overlapping rings (an arrow's shaft and head) are united first, so a cut goes through both.
+    const subject =
+      rings.length === 1
+        ? ([closed(rings[0]!)] as polygonClipping.Polygon)
+        : polygonClipping.union([closed(rings[0]!)] as polygonClipping.Polygon, ...rings.slice(1).map((r) => [closed(r)] as polygonClipping.Polygon))
+    return fromClipping(polygonClipping.difference(subject, ...clips))
   } catch {
     // polygon-clipping can fail on degenerate input; showing the uncut stroke beats losing it.
     return null
