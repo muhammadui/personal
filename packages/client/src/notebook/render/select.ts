@@ -104,6 +104,30 @@ export function liveSelection(sel: Selection, strokes: readonly { key: string }[
   return next.strokes.length === sel.strokes.length && next.items.length === sel.items.length ? sel : next
 }
 
+/**
+ * The frame to show an endless board in (PDF export, presentation): everything on it plus a
+ * margin, in points, at least `min` in size. An empty board gets the default board at the origin.
+ */
+export function contentFrame(strokes: readonly CachedStroke[], items: readonly RenderItem[], marginPt = 40, min = { w: 800, h: 600 }): { x: number; y: number; width_pt: number; height_pt: number } {
+  const all = selectionBounds({ strokes: strokes.map((s) => s.key), items: items.map((i) => i.key) }, strokes, items)
+  if (!all) return { x: -min.w / 2, y: -min.h / 2, width_pt: min.w, height_pt: min.h }
+  const u = 20
+  let x = all.minX / u - marginPt
+  let y = all.minY / u - marginPt
+  let w = (all.maxX - all.minX) / u + 2 * marginPt
+  let h = (all.maxY - all.minY) / u + 2 * marginPt
+  if (w < min.w) {
+    x -= (min.w - w) / 2
+    w = min.w
+  }
+  if (h < min.h) {
+    y -= (min.h - h) / 2
+    h = min.h
+  }
+  // The largest PDF page side.
+  return { x, y, width_pt: Math.min(w, 14_400), height_pt: Math.min(h, 14_400) }
+}
+
 // --- Scribble to erase ---------------------------------------------------------------------
 
 /**

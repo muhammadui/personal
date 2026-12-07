@@ -1,4 +1,4 @@
-import { PEN_COLOURS, HIGHLIGHTER_COLOURS, type EraserMode, type InkTool, type Sensitivity, type Thickness } from "@personal/client"
+import { PEN_COLOURS, HIGHLIGHTER_COLOURS, STICKERS, STICKY_COLOURS, type EraserMode, type InkTool, type Sensitivity, type Thickness } from "@personal/client"
 import type { InkColourToken } from "@personal/core"
 import { useCallback, useSyncExternalStore } from "react"
 
@@ -8,8 +8,15 @@ import { useCallback, useSyncExternalStore } from "react"
  * changes stored ink after it is drawn.
  */
 
+/**
+ * Everything the canvas can do with a pointer: ink tools, Select (lasso), the Ruler (straight
+ * lines), the hand (pan a whiteboard), and placing a sticky note, text box or sticker.
+ */
+export type CanvasTool = InkTool | "lasso" | "ruler" | "hand" | "sticky" | "text" | "sticker"
+export const CANVAS_TOOLS: readonly CanvasTool[] = ["pen", "highlighter", "eraser", "lasso", "ruler", "hand", "sticky", "text", "sticker"]
+
 export type PenState = {
-  tool: InkTool
+  tool: CanvasTool
   penColour: InkColourToken
   highlighterColour: InkColourToken
   penThickness: Thickness
@@ -17,6 +24,14 @@ export type PenState = {
   eraserThickness: Thickness
   eraserMode: EraserMode
   sensitivity: Sensitivity
+  /** Colour of the next sticky note. */
+  stickyColour: string
+  /** The sticker the Sticker tool places. */
+  sticker: string
+  /** Hold the pen still at the end of a stroke to snap it to a shape. */
+  shapeSnap: boolean
+  /** Scribble over ink with the pen to erase it. */
+  scribbleErase: boolean
 }
 
 export const DEFAULT_PEN: PenState = {
@@ -28,6 +43,10 @@ export const DEFAULT_PEN: PenState = {
   eraserThickness: 2,
   eraserMode: "partial",
   sensitivity: "medium",
+  stickyColour: STICKY_COLOURS[0]!.token,
+  sticker: STICKERS[0]!.id,
+  shapeSnap: true,
+  scribbleErase: true,
 }
 
 const KEY = "personal.pen"
@@ -45,7 +64,7 @@ function read(): PenState {
   const pick = <K extends keyof PenState>(k: K, ok: (v: unknown) => boolean): PenState[K] => (ok(stored[k]) ? (stored[k] as PenState[K]) : DEFAULT_PEN[k])
   const thick = (v: unknown) => v === 1 || v === 2 || v === 3
   current = {
-    tool: pick("tool", (v) => v === "pen" || v === "highlighter" || v === "eraser"),
+    tool: pick("tool", (v) => (CANVAS_TOOLS as readonly unknown[]).includes(v)),
     penColour: pick("penColour", (v) => PEN_COLOURS.some((c) => c.token === v)),
     highlighterColour: pick("highlighterColour", (v) => HIGHLIGHTER_COLOURS.some((c) => c.token === v)),
     penThickness: pick("penThickness", thick),
@@ -53,6 +72,10 @@ function read(): PenState {
     eraserThickness: pick("eraserThickness", thick),
     eraserMode: pick("eraserMode", (v) => v === "partial" || v === "stroke"),
     sensitivity: pick("sensitivity", (v) => v === "low" || v === "medium" || v === "high"),
+    stickyColour: pick("stickyColour", (v) => STICKY_COLOURS.some((c) => c.token === v)),
+    sticker: pick("sticker", (v) => STICKERS.some((c) => c.id === v)),
+    shapeSnap: pick("shapeSnap", (v) => typeof v === "boolean"),
+    scribbleErase: pick("scribbleErase", (v) => typeof v === "boolean"),
   }
   return current
 }

@@ -30,6 +30,20 @@ export const TEXT_COLOURS: readonly { token: string; label: string }[] = [
   { token: "danger", label: "Red" },
 ]
 
+/** Coloured page tabs (R1-7): `note_pages.tab_colour` holds one of these design tokens, shown in the page strip. */
+export const TAB_COLOURS: readonly { token: string; label: string }[] = [
+  { token: "brand-blue", label: "Blue" },
+  { token: "warn", label: "Orange" },
+  { token: "success", label: "Green" },
+  { token: "danger", label: "Red" },
+  { token: "brand-lavender", label: "Lavender" },
+  { token: "ink-muted", label: "Grey" },
+]
+
+export function tabLabel(token: string | null | undefined): string | null {
+  return TAB_COLOURS.find((t) => t.token === token)?.label ?? (token ? "Coloured" : null)
+}
+
 export const STICKY_SIZE_PT = 150
 export const STICKY_FONT_PT = 16
 export const TEXT_BOX_SIZE_PT = { w: 240, h: 40 }
