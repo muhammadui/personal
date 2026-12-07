@@ -49,6 +49,7 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
   - the Y.Doc lives in the shared store, and updates cross the bridge as bytes;
   - locked notes unlock with PIN, then with Face ID / fingerprint (N-B7).
   - Done (2026-12-07): the editor page is bundled into the app (no network, no storage); native formatting and table bar, title, pin, tags, move to folder, note reminder, Trash; reminder taps open their task or note; notebooks still say "Update the app". Checked on the Android emulator (Pixel_7a AVD): a line typed with no route to the server merged with a web edit of the same note on both devices, and a locked note opened with its PIN (wrong PIN refused) with no plaintext on the server; light and dark. Not built yet: templates, Draw/Photo/Voice, and lock or remove lock on the phone (do these on the web). Not yet tried on the iOS simulator.
+  - Notebooks and whiteboards open on the phone since 7 Dec 2026 (R1-2..R1-8 in `phase-notes.md`). Fixed then: on a fresh install the app bounced between "/" and the guarded Today screen for ever and never showed sign-in; signed out, "/" now goes to an unguarded `welcome` screen under (app).
 - [x] **N-B5 Native reminders:**
   - every upcoming alert (`upcomingAlerts` from the shared code) is handed to the OS as a scheduled local notification;
   - rescheduled after every sync;
