@@ -11,14 +11,22 @@ import { haptic } from "../ui/haptics"
 import { PinDots, PinPad } from "../ui/pin-pad"
 import { quickUnlock } from "./quick-unlock"
 
-type Props = { note: Stored<"notes">; onUnlock: (key: CryptoKey) => void; onBack: () => void }
+type Props = {
+  note: Stored<"notes">
+  onUnlock: (key: CryptoKey) => void
+  onBack: () => void
+  /** How the PIN is checked: a locked notebook checks it against its page keys (`unlockNotebook`). */
+  unlock?: (note: Stored<"notes">, pin: string) => Promise<CryptoKey>
+  /** "note", "notebook" or "whiteboard", in the copy. */
+  noun?: string
+}
 
 /**
  * PhoneLocked: the note's title and a PIN pad; nothing of the body shows until the PIN is right.
  * The PIN is checked with the shared lock code (`unlockNote`), as on the web. The PIN can be 4 to
  * 8 digits and its length isn't stored, so the person taps the check key.
  */
-export function LockedNoteScreen({ note, onUnlock, onBack }: Props) {
+export function LockedNoteScreen({ note, onUnlock, onBack, unlock = unlockNote, noun = "note" }: Props) {
   const t = useTheme()
   const insets = useSafeAreaInsets()
   const [pin, setPin] = useState("")
@@ -30,7 +38,7 @@ export function LockedNoteScreen({ note, onUnlock, onBack }: Props) {
     async (value: string, typed: boolean) => {
       setBusy(true)
       try {
-        const key = await unlockNote(note, value)
+        const key = await unlock(note, value)
         haptic("success")
         if (typed) void quickUnlock()?.remember(note, value).catch((e: unknown) => console.warn("Could not remember the PIN", e))
         onUnlock(key)
@@ -41,11 +49,11 @@ export function LockedNoteScreen({ note, onUnlock, onBack }: Props) {
         if (e instanceof WrongPinError) setError("Wrong PIN. Try again.")
         else {
           console.error("Could not unlock note", e)
-          setError("Couldn't unlock this note. Try again.")
+          setError(`Couldn't unlock this ${noun}. Try again.`)
         }
       }
     },
-    [note, onUnlock],
+    [note, onUnlock, unlock, noun],
   )
 
   const tryQuick = useCallback(async () => {
@@ -81,9 +89,9 @@ export function LockedNoteScreen({ note, onUnlock, onBack }: Props) {
         </FadeIn>
         <View style={{ gap: 6, alignItems: "center" }}>
           <Text accessibilityRole="header" style={[t.type.title2, { color: t.color.ink, textAlign: "center" }]}>
-            {note.title || "Locked note"}
+            {note.title || `Locked ${noun}`}
           </Text>
-          <Text style={[t.type.meta, { color: t.color.inkMuted, textAlign: "center" }]}>This note is locked. Enter your PIN, then tap the check.</Text>
+          <Text style={[t.type.meta, { color: t.color.inkMuted, textAlign: "center" }]}>This {noun} is locked. Enter your PIN, then tap the check.</Text>
         </View>
         <PinDots count={pin.length} length={Math.max(MIN_PIN_LENGTH, pin.length)} />
         {error ? (
@@ -105,7 +113,7 @@ export function LockedNoteScreen({ note, onUnlock, onBack }: Props) {
           submitLabel="Unlock"
           onEnter={pin.length >= MIN_PIN_LENGTH ? () => void attempt(pin, true) : undefined}
         />
-        <Text style={[t.type.meta, { fontSize: 12, color: t.color.inkMuted, textAlign: "center" }]}>Forgot the PIN? Locked notes can't be recovered without it.</Text>
+        <Text style={[t.type.meta, { fontSize: 12, color: t.color.inkMuted, textAlign: "center" }]}>Forgot the PIN? A locked {noun} can't be recovered without it.</Text>
       </View>
     </View>
   )
