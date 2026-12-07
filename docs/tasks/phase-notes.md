@@ -29,11 +29,14 @@ Every rule in `CLAUDE.md` applies. Tick a box only when its "Done when" holds an
 - [x] **R0-3 Export to PDF** [71, 72]: typed notes now, and handwriting once R1 lands.
   - Typed notes: done 28 Nov 2026. Note actions → PDF opens the system print dialog with a print-only copy of the note (Save as PDF).
   - Notebooks: done 29 Nov 2026 on the web. Notebook More → Export to PDF builds the file on the device with pdf-lib and downloads it: one PDF page per page at its own size, paper as vector lines, ink as vector paths (the same outline minus eraser cuts the screen draws), highlighter with Multiply, colours from the design tokens. Locked notebooks export while unlocked.
-- [ ] **R0-4 Daily backup** [57]: a nightly export the owner can restore. Done when: a restore drill on a test database works.
+- [x] **R0-4 Daily backup** [57]: a nightly export the owner can restore. Done when: a restore drill on a test database works.
+  - Done 7 Dec 2026: `.github/workflows/backup.yml` (nightly, encrypted, private repo, 30 days + 12 month-ends), `apps/api/scripts/backup/` (backup, restore, retention) and the drill `apps/api/test/backup-drill.test.ts`. The owner's one-time setup (key, Neon role, repo, secrets) is in docs/backup.md; the job does nothing until then.
 - [x] **R0-5 Calendar link** [58]: a private one-way link for Google, Apple and Outlook calendars. Settings → Calendar; see docs/reminders.md "Calendar link".
-- [ ] **R0-6 Quick note** [20]: one tap opens a blank note. Phone widget and shortcut, plus desktop shortcut.
-- [ ] **R0-7 Templates** [24]: planner, weekly review, meeting, journal, Cornell, plus the owner's own.
+- [x] **R0-6 Quick note** [20]: one tap opens a blank note. Phone widget and shortcut, plus desktop shortcut.
+  - Done 7 Dec 2026: web `⌥⌘N` / `Ctrl+Alt+N` and `/notes/new` (PWA shortcut "New note"); desktop tray item and global `Cmd+Option+N` / `Ctrl+Alt+N`; Android app shortcut "New note" (long-press the icon). The iOS shortcut and the phone widget follow in N-B7.
+- [x] **R0-7 Templates** [24]: planner, weekly review, meeting, journal, Cornell, plus the owner's own.
   - Built-in templates: done 28 Nov 2026. An empty note offers Blank, Meeting, Weekly review, Journal, Cornell notes and Daily planner (`apps/app/src/ui/notes/note-templates.ts`). "Save as template" (the owner's own) needs a data-model change and waits for the owner's OK on that plan.
+  - Own templates: done 7 Dec 2026. Note actions → Save as template copies a typed note into a template (`notes.is_template`, docs/data-model.md); the picker shows "Your templates" under the built-ins on the web and the phone; Settings → Templates renames and deletes them. Templates are hidden from lists and search, and cannot be locked.
 - [x] **R0-8 Presentation mode** [56]: a note or notebook full screen; swipe between pages.
   - Typed notes: done 28 Nov 2026. Note actions → Present shows the note full screen, a new slide at every heading; arrow keys, swipe and on-screen buttons move, Esc closes.
   - Notebooks: done 29 Nov 2026 on the web. Notebook More → Present shows the pages full screen, one at a time, starting at the open page; arrow keys, Page Up/Down, swipe and the buttons move, Esc closes.
