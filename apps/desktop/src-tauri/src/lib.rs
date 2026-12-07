@@ -3,7 +3,7 @@
 //! The window shows the live web app, so the desktop app gets every web deploy straight away
 //! and keeps its data the same way the browser does: in the platform webview's own storage
 //! (IndexedDB, the service worker cache and the session cookie), kept per app identifier.
-//! The shell adds what a browser tab cannot: a tray icon, a global quick-add shortcut, opening
+//! The shell adds what a browser tab cannot: a tray icon, global quick-add and quick-note shortcuts, opening
 //! at login, native notifications and closing to the tray so reminders keep firing, and it
 //! updates itself (updater.rs).
 //! See docs/desktop.md and docs/desktop-releasing.md.
@@ -28,13 +28,16 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
-use site::{bridge_script, classify, is_site, site_url, Nav, QUICK_ADD_SCRIPT};
+use site::{bridge_script, classify, is_site, site_url, Nav, NEW_NOTE_SCRIPT, QUICK_ADD_SCRIPT};
 
 const MAIN: &str = "main";
 /// Passed by the login item, so the app starts in the tray instead of opening a window.
 const HIDDEN_ARG: &str = "--hidden";
 /// Quick add from anywhere. "CommandOrControl" is Cmd on macOS and Ctrl elsewhere.
 pub const QUICK_ADD_SHORTCUT: &str = "CommandOrControl+Shift+Space";
+/// Quick note (R0-6) from anywhere: a blank note, ready to type. The same keys work inside the
+/// web app (apps/app/src/ui/shell/shortcut-keys.ts).
+pub const NEW_NOTE_SHORTCUT: &str = "CommandOrControl+Alt+N";
 /// How long the site may take to load before the offline page is shown instead. A page served
 /// by the service worker loads in well under a second; only a first visit needs the network.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(20);
@@ -65,14 +68,23 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-fn open_quick_add(app: &AppHandle) {
+/// Shows the window and runs `script` in the site (never in the offline page).
+fn show_and_dispatch(app: &AppHandle, script: &str) {
     show_main(app);
     if let Some(w) = main_window(app) {
         let on_site = w.url().map(|u| is_site(&u, &site_url())).unwrap_or(false);
         if on_site {
-            let _ = w.eval(QUICK_ADD_SCRIPT);
+            let _ = w.eval(script);
         }
     }
+}
+
+fn open_quick_add(app: &AppHandle) {
+    show_and_dispatch(app, QUICK_ADD_SCRIPT);
+}
+
+fn open_new_note(app: &AppHandle) {
+    show_and_dispatch(app, NEW_NOTE_SCRIPT);
 }
 
 #[derive(Debug, Deserialize)]
@@ -192,6 +204,7 @@ fn watch_load(app: &AppHandle) {
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Personal", true, None::<&str>)?;
     let quick_add = MenuItem::with_id(app, "quick-add", "Quick add", true, Some(QUICK_ADD_SHORTCUT))?;
+    let new_note = MenuItem::with_id(app, "new-note", "New note", true, Some(NEW_NOTE_SHORTCUT))?;
     let at_login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let at_login = CheckMenuItem::with_id(app, "at-login", "Open at login", true, at_login_on, None::<&str>)?;
     let check_updates = MenuItem::with_id(app, "check-updates", "Check for updates…", true, None::<&str>)?;
@@ -201,6 +214,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         &[
             &open,
             &quick_add,
+            &new_note,
             &PredefinedMenuItem::separator(app)?,
             &at_login,
             &check_updates,
@@ -217,6 +231,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "open" => show_main(app),
             "quick-add" => open_quick_add(app),
+            "new-note" => open_new_note(app),
             "at-login" => {
                 let auto = app.autolaunch();
                 let want = !auto.is_enabled().unwrap_or(false);
@@ -246,6 +261,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 
 pub fn run() {
     let shortcut: Shortcut = QUICK_ADD_SHORTCUT.parse().expect("valid shortcut");
+    let note_shortcut: Shortcut = NEW_NOTE_SHORTCUT.parse().expect("valid shortcut");
     let app = tauri::Builder::default()
         // Must be first: a second launch focuses the running app instead of opening another.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
@@ -259,8 +275,13 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, event| {
-                    if sc == &shortcut && event.state() == ShortcutState::Pressed {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    if sc == &shortcut {
                         open_quick_add(app);
+                    } else if sc == &note_shortcut {
+                        open_new_note(app);
                     }
                 })
                 .build(),
@@ -287,9 +308,12 @@ pub fn run() {
             updater::on_start(&handle, !hidden);
             #[cfg(debug_assertions)]
             probe::start(&handle);
-            // Another app may own the shortcut; the rest of the app works without it.
+            // Another app may own a shortcut; the rest of the app works without it.
             if let Err(e) = handle.global_shortcut().register(shortcut) {
                 log::warn!("could not register {QUICK_ADD_SHORTCUT}: {e}");
+            }
+            if let Err(e) = handle.global_shortcut().register(note_shortcut) {
+                log::warn!("could not register {NEW_NOTE_SHORTCUT}: {e}");
             }
             Ok(())
         })

@@ -41,6 +41,8 @@ export default defineConfig({
           { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
           { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
+        // Quick note (R0-6): long-press (Android) or right-click (desktop) the installed app's icon.
+        shortcuts: [{ name: "New note", short_name: "New note", description: "Open a blank note, ready to type", url: "/notes/new", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] }],
       },
     }),
   ],

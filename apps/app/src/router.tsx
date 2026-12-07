@@ -4,6 +4,7 @@ import { DevUiPage } from "./routes/dev-ui-page"
 import { FlaggedPage } from "./routes/flagged-page"
 import { ListPage } from "./routes/list-page"
 import { ListsPage } from "./routes/lists-page"
+import { NewNotePage } from "./routes/new-note-page"
 import { NotFoundPage } from "./routes/not-found-page"
 import { NotePage } from "./routes/note-page"
 import { NotesPage } from "./routes/notes-page"
@@ -40,6 +41,8 @@ const notesRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { folder?: string; tag?: string } =>
     typeof search.folder === "string" ? { folder: search.folder } : typeof search.tag === "string" ? { tag: search.tag } : {},
 })
+// Quick note (R0-6): the installed app's "New note" shortcut. A static path wins over $noteId.
+const newNoteRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notes/new", component: NewNotePage })
 const noteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notes/$noteId",
@@ -78,6 +81,7 @@ const routeTree = rootRoute.addChildren([
   listsRoute,
   listRoute,
   notesRoute,
+  newNoteRoute,
   noteRoute,
   trashRoute,
   notificationsRoute,

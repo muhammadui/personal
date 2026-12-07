@@ -33,6 +33,14 @@ describe("matchShortcut", () => {
     expect(matchShortcut(k("s", { metaKey: true }), ctx({ overlay: true })).action).toBeNull()
   })
 
+  it("makes a quick note with ⌥⌘N / Ctrl+Alt+N, even while typing (R0-6)", () => {
+    expect(matchShortcut(k("˜", { code: "KeyN", metaKey: true, altKey: true }), ctx({ typing: true })).action).toBe("new-note")
+    expect(matchShortcut(k("n", { code: "KeyN", ctrlKey: true, altKey: true }), ctx({ mac: false })).action).toBe("new-note")
+    expect(matchShortcut(k("n", { code: "KeyN", ctrlKey: true, altKey: true }), ctx({ mac: true })).action).toBeNull()
+    expect(matchShortcut(k("˜", { code: "KeyN", metaKey: true, altKey: true }), ctx({ overlay: true })).action).toBeNull()
+    expect(matchShortcut(k("N", { code: "KeyN", metaKey: true, altKey: true, shiftKey: true }), ctx()).action).toBeNull()
+  })
+
   it("handles G then T, U or N", () => {
     const first = matchShortcut(k("g"), ctx())
     expect(first).toEqual({ action: null, pendingG: true })

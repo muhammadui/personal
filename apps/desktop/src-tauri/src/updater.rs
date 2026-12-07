@@ -639,7 +639,8 @@ mod tests {
         let caps: Vec<&str> = conf["app"]["security"]["capabilities"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
         assert_eq!(caps, ["site", "update"]);
         let site: serde_json::Value = serde_json::from_str(include_str!("../capabilities/site.json")).unwrap();
-        assert_eq!(site["permissions"], serde_json::json!(["allow-notify", "allow-page-ready"]));
+        // Print is the site's Export to PDF on macOS (docs/decisions.md, 2026-11-28); nothing else.
+        assert_eq!(site["permissions"], serde_json::json!(["allow-notify", "allow-page-ready", "core:webview:allow-print"]));
         let update: serde_json::Value = serde_json::from_str(include_str!("../capabilities/update.json")).unwrap();
         assert_eq!(update["windows"], serde_json::json!([WINDOW]));
         assert!(update.get("remote").is_none(), "the update window's rights are for the bundled page only");

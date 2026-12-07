@@ -94,6 +94,11 @@ pub fn bridge_script(site: &Url) -> String {
 pub const QUICK_ADD_SCRIPT: &str =
     r#"window.dispatchEvent(new CustomEvent("personal:ui", { detail: { type: "quick-add" } }));"#;
 
+/// Opens a blank note in the web app, ready to type (Quick note, R0-6). The app listens for this
+/// event in apps/app/src/ui/shell/keyboard-host.tsx (`onUi`, `{ type: "new-note" }`).
+pub const NEW_NOTE_SCRIPT: &str =
+    r#"window.dispatchEvent(new CustomEvent("personal:ui", { detail: { type: "new-note" } }));"#;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,5 +154,11 @@ mod tests {
     fn quick_add_matches_the_web_app_event() {
         assert!(QUICK_ADD_SCRIPT.contains(r#""personal:ui""#));
         assert!(QUICK_ADD_SCRIPT.contains(r#"type: "quick-add""#));
+    }
+
+    #[test]
+    fn new_note_matches_the_web_app_event() {
+        assert!(NEW_NOTE_SCRIPT.contains(r#""personal:ui""#));
+        assert!(NEW_NOTE_SCRIPT.contains(r#"type: "new-note""#));
     }
 }
