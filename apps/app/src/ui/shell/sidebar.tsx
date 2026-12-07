@@ -2,7 +2,7 @@ import { Avatar, Button, Kbd, NavItem, SectionLabel, SyncStatus } from "@persona
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { BellRing, CalendarDays, CircleCheck, FileText, Flag, Hash, Inbox, Plus, Search, Settings, Sun, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
-import { addNote, todayTasks } from "@personal/client"
+import { addNote, isListedNote, todayTasks } from "@personal/client"
 import { useSession } from "../../data/session"
 import { useLiveQuery } from "../../data/use-live-query"
 import { BrandMark } from "../brand-mark"
@@ -43,7 +43,7 @@ export function Sidebar() {
   const sync = useSyncLabel()
   const navigate = useNavigate()
   const today = useLiveQuery(() => todayTasks(store.db, new Date(), timeZone), [store, timeZone, now.getUTCHours()], null)
-  const notesCount = useLiveQuery(() => store.db.notes.filter((n) => !n.deleted_at).count(), [store], 0)
+  const notesCount = useLiveQuery(() => store.db.notes.filter(isListedNote).count(), [store], 0)
   const inbox = lists.find((l) => l.is_inbox)
   const { tree } = useFolders()
   const { tags } = useTags()
