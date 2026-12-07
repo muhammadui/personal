@@ -844,6 +844,8 @@ export function PageCanvas({ doc, page, pen, onPenChange, label, readOnly = fals
     const onKeyDown = (e: KeyboardEvent) => {
       if (typing(e.target) || s.props.readOnly) return
       if (e.key === " " && isEndless()) {
+        // Space on a focused button or switch presses it; it pans only when nothing else wants it.
+        if ((e.target as HTMLElement | null)?.closest?.("button, a, select, [role=button], [role=radio], [role=switch], [role=tab]")) return
         if (!s.space) {
           s.space = true
           setPanning(true)
