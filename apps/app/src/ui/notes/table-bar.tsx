@@ -2,26 +2,9 @@ import { Button } from "@personal/ui"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart, Minus, PanelTop, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
+import { hasHeaderRow } from "./table-header"
 
 const ICON = { size: 16, strokeWidth: 2, "aria-hidden": true } as const
-
-/** True when the table around the cursor starts with a header row. */
-function hasHeaderRow(editor: Editor): boolean {
-  const { $from } = editor.state.selection
-  for (let d = $from.depth; d > 0; d--) {
-    const node = $from.node(d)
-    if (node.type.name === "table") {
-      const firstRow = node.firstChild
-      if (!firstRow || firstRow.childCount === 0) return false
-      let all = true
-      firstRow.forEach((cell) => {
-        if (cell.type.name !== "tableHeader") all = false
-      })
-      return all
-    }
-  }
-  return false
-}
 
 type Action = { label: string; icon: ReactNode; run: () => boolean; pressed?: boolean }
 

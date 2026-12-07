@@ -10,7 +10,7 @@ if (!g.crypto) g.crypto = {}
 if (!g.crypto.getRandomValues) g.crypto.getRandomValues = getRandomValues
 
 // The password prehash salts with SHA-256 (packages/client/src/auth/password.ts). Only digest
-// is provided; AES-GCM for locked notes arrives with the note editor (N-B4).
+// is provided here; AES-GCM for locked notes comes from src/crypto/install-subtle.ts.
 if (!g.crypto.subtle) g.crypto.subtle = {}
 if (!g.crypto.subtle.digest) {
   const algorithms: Record<string, CryptoDigestAlgorithm> = {

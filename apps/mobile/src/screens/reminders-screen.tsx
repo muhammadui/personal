@@ -16,15 +16,17 @@ import { List } from "../ui/list"
 import { Screen } from "../ui/screen"
 
 /** Standalone reminders still to come, soonest first. Tap one to edit it; New reminder opens quick add. */
-export function RemindersScreen() {
+export function RemindersScreen({ initialEdit }: { initialEdit?: string | undefined } = {}) {
   const t = useTheme()
   const { store } = useSession()
   const timeZone = useTimeZone()
   const now = useNow()
   const { openQuickAdd } = useQuickAdd()
-  const [editing, setEditing] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(initialEdit ?? null)
   const reminders = useLiveQuery<Stored<"reminders">[] | null>(() => standaloneReminders(store.db), [store], null)
-  const current = editing ? reminders?.find((r) => r.id === editing) : undefined
+  // A tapped notification can open a reminder that has already fired (no longer in the list).
+  const opened = useLiveQuery(async () => (editing ? await store.db.reminders.get(editing) : undefined), [store, editing], undefined)
+  const current = editing ? (reminders?.find((r) => r.id === editing) ?? (opened && !opened.deleted_at ? opened : undefined)) : undefined
 
   return (
     <Screen header={<BackHeader label="Back" actions={<Button label="New reminder" testID="new-reminder" variant="secondary" size="sm" icon={(c) => <Plus size={16} strokeWidth={2} color={c} />} onPress={() => openQuickAdd("reminder")} />} />} testID="reminders-screen">

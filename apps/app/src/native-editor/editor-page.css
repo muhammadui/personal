@@ -1,0 +1,82 @@
+/* The phone editor page (N-B4): the web app's tokens and note styles, without Tailwind. */
+@import "../styles/tokens.css";
+@import "../../../../packages/ui/src/components.css";
+
+:root {
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+/* The few resets Tailwind's preflight gives the web app. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+p,
+h1,
+h2,
+h3,
+ul,
+ol,
+pre,
+blockquote,
+figure {
+  margin: 0;
+}
+html,
+body {
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  min-height: 100vh;
+  /* The phone screen's side padding (20px); the native toolbar sits below the WebView. */
+  padding: 8px 20px 0;
+}
+:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+input {
+  font-size: 16px;
+}
+
+.note-body {
+  position: relative;
+}
+/* Less space under the last line than the web: the WebView ends at the toolbar. */
+.note-body .ProseMirror {
+  min-height: calc(100vh - 16px);
+  padding-bottom: 96px;
+}
+.placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  pointer-events: none;
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--ink-faint);
+}
+.placeholder[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -44,10 +44,11 @@ Tick a box only when every "Done when" item holds and `pnpm typecheck && pnpm li
 - [x] **N-B2 Sign-in and sync:** sign-up, sign-in and the email codes, using the same device-side Argon2id prehash. Session stored in the phone's secure storage. Sync runs through the shared engine.
 - [x] **N-B3 Screens:** Today, Upcoming, Lists, task sheet, quick add, Notes list, Search, Settings, Reminders, Trash. Match `docs/design/screens/` adapted to native components.
   - Built on the shared selectors and actions in `packages/client` (screen-queries, screen-actions, view helpers); opening a note shows "Editor coming next" until N-B4. Checked on the Android emulator (Pixel_10_Pro AVD, light and dark).
-- [ ] **N-B4 Note editor:**
+- [x] **N-B4 Note editor:**
   - the existing TipTap + Yjs editor inside a native WebView;
   - the Y.Doc lives in the shared store, and updates cross the bridge as bytes;
   - locked notes unlock with PIN, then with Face ID / fingerprint (N-B7).
+  - Done (2026-12-07): the editor page is bundled into the app (no network, no storage); native formatting and table bar, title, pin, tags, move to folder, note reminder, Trash; reminder taps open their task or note; notebooks still say "Update the app". Checked on the Android emulator (Pixel_7a AVD): a line typed with no route to the server merged with a web edit of the same note on both devices, and a locked note opened with its PIN (wrong PIN refused) with no plaintext on the server; light and dark. Not built yet: templates, Draw/Photo/Voice, and lock or remove lock on the phone (do these on the web). Not yet tried on the iOS simulator.
 - [x] **N-B5 Native reminders:**
   - every upcoming alert (`upcomingAlerts` from the shared code) is handed to the OS as a scheduled local notification;
   - rescheduled after every sync;

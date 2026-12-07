@@ -45,6 +45,9 @@ export {
 // Sync
 export { SyncEngine, type EngineOptions, type SyncStatus } from "./sync/engine"
 export { compactNoteDoc, docPlainText, loadDoc, openDoc, openNoteDoc, type OpenDoc, type OpenNoteDoc } from "./sync/note-docs"
+export { MAX_PLAIN_TEXT, SAVE_DELAY_MS, SNAPSHOT_DELAY_MS, watchNoteText, type NoteAutosave } from "./sync/note-autosave"
+// The phone ↔ editor page bridge (N-B4); the page itself imports `@personal/client/editor-bridge`.
+export * from "./editor-bridge"
 
 // Notebooks (docs/plans/notebooks-data-model.md)
 export * from "./notebook"
