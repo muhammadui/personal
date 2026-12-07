@@ -71,6 +71,7 @@ POST /api/sync/push
 - Coalescing: before pushing, the engine merges pending plaintext `doc_outbox` rows per doc (a note or a notebook page) with `Y.mergeUpdates` under a fresh id (inputs up to 512 KB per merged row), in one Dexie transaction that also replaces those rows in the local log `doc_updates`. Typing offline then sends one doc update per note instead of one per keystroke. Not merged: any note with an encrypted row pending (merging needs the note key, which the engine never holds, and plaintext must never move after a lock snapshot), snapshot rows (`compactsUpTo`) and the rows queued before them. If a push's response was lost, the merged row repeats updates the server already has; Yjs applies them once, so this is harmless.
 - Rejected mutations are removed from the outbox, logged, and shown as a sync notice. They never block later mutations.
 - Network failure: keep the outbox, retry with exponential backoff (1 s → 60 s cap, with jitter).
+- Timeouts: every sync call is abandoned after 30 s (plus 1 s per 20 kB of request body) and counts as a network failure. React Native's Android HTTP client never times out on its own, and a call on a connection that airplane mode cut could otherwise wait forever, holding back every later sync.
 - 401: sync pauses until the user signs in again. Signing in again as the same account resumes the same engine (`SyncEngine.resumeAfterSignIn`): the outbox is kept and pushed, no reload needed.
 
 ### Pull
@@ -93,6 +94,7 @@ A newer build may sync tables or fields an older build does not know (e.g. `note
 
 ### Triggers
 - On app start, on regaining network (`online` event), on window focus, on WebSocket poke, after every local write (debounced 500 ms).
+- Network changes: going offline abandons the calls in flight and closes the WebSocket; coming back online abandons calls in flight again (they may sit on the old connection), resets the backoff, opens a fresh WebSocket and syncs at once. Abandoned pushes are retried, and the server ignores ids it has already applied.
 - Polling every 30 s while the app is open if the WebSocket is down.
 
 ## Conflict rules
