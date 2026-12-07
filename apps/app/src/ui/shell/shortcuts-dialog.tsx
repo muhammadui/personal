@@ -11,6 +11,7 @@ export function ShortcutsDialog({ open, onClose, mod, mac }: { open: boolean; on
       rows: [
         ["Search or jump to", [mod, "K"]],
         ["New note", [mod, "N"]],
+        ["Quick note, even while typing", [mod, mac ? "⌥" : "Alt", "N"]],
         ["New task", ["N"]],
         ["Search", ["/"]],
         ["Sync now", [mod, "S"]],

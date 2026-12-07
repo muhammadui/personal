@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { addNote } from "@personal/client"
 import { useSession } from "../../data/session"
 import { CommandPalette } from "./command-palette"
-import { emitUi } from "./events"
+import { emitUi, onUi } from "./events"
 import { G_TIMEOUT_MS, isMac, matchShortcut, type ShortcutAction } from "./shortcut-keys"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 
@@ -68,6 +68,9 @@ export function KeyboardHost() {
     },
     [navigate, store, engine],
   )
+
+  // Quick note from outside the page: the desktop shell's shortcut and tray item (R0-6).
+  useEffect(() => onUi((e) => e.type === "new-note" && run("new-note")), [run])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,5 +1,6 @@
 import type { PersonalDb, Stored } from "./db"
 import type { Store } from "./store"
+import { isListedNote } from "./templates"
 
 /**
  * Note folders (docs/data-model.md `folders`): nesting via `parent_id`, notes via `notes.folder_id`.
@@ -134,7 +135,7 @@ export async function notesInFolder(db: PersonalDb, folderId: string): Promise<S
   const folders = await allFolders(db)
   if (!folders.some((f) => f.id === folderId)) return []
   const ids = descendantIds(folders, folderId)
-  const notes = (await db.notes.toArray()).filter((n) => alive(n) && n.folder_id && ids.has(n.folder_id))
+  const notes = (await db.notes.toArray()).filter((n) => isListedNote(n) && n.folder_id && ids.has(n.folder_id))
   return notes.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at))
 }
 
@@ -144,7 +145,7 @@ export async function folderNoteCounts(db: PersonalDb): Promise<Map<string, numb
   const byId = new Map(folders.map((f) => [f.id, f]))
   const direct = new Map<string, number>()
   for (const n of await db.notes.toArray()) {
-    if (!alive(n) || !n.folder_id || !byId.has(n.folder_id)) continue
+    if (!isListedNote(n) || !n.folder_id || !byId.has(n.folder_id)) continue
     direct.set(n.folder_id, (direct.get(n.folder_id) ?? 0) + 1)
   }
   const counts = new Map<string, number>()

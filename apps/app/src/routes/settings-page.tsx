@@ -13,6 +13,7 @@ import { NotificationsSection } from "../ui/settings/notifications-section"
 import { saveSettings, timeZoneChoices, timeZoneLabel } from "@personal/client"
 import { SignOutButton } from "../ui/settings/sign-out-button"
 import { SyncPanel } from "../ui/settings/sync-panel"
+import { TemplatesSection } from "../ui/settings/templates-section"
 import { applyTheme, type ThemeChoice } from "../ui/settings/theme"
 import { useSyncLabel } from "../ui/shell/use-sync-label"
 import { BackLink } from "../ui/back-link"
@@ -92,6 +93,10 @@ export function SettingsPage() {
 
         <div className="enter enter-5">
           <CalendarSection now={now} timeZone={timeZone} />
+        </div>
+
+        <div className="enter enter-6">
+          <TemplatesSection />
         </div>
 
         <section className="enter enter-6 flex flex-col gap-2">

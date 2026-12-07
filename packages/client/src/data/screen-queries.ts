@@ -135,7 +135,10 @@ export async function trashItems(db: PersonalDb): Promise<TrashItem[]> {
   const data = await trash(db)
   return [
     ...(await trashedPages(db)),
-    ...data.notes.map((n) => ({ id: n.id, kind: "note" as const, title: n.title || firstLine(n.plain_text ?? "") || "Untitled", deletedAt: n.deleted_at! })),
+    ...data.notes.map((n) => {
+      const title = n.title || firstLine(n.plain_text ?? "") || "Untitled"
+      return { id: n.id, kind: "note" as const, title: n.is_template === true ? `${title} (template)` : title, deletedAt: n.deleted_at! }
+    }),
     ...data.tasks.filter((t) => !t.parent_id).map((t) => ({ id: t.id, kind: "task" as const, title: t.title || "Untitled", deletedAt: t.deleted_at! })),
     ...data.lists.map((l) => ({ id: l.id, kind: "list" as const, title: l.name, deletedAt: l.deleted_at! })),
     ...data.folders.map((f) => ({ id: f.id, kind: "folder" as const, title: f.name, deletedAt: f.deleted_at! })),

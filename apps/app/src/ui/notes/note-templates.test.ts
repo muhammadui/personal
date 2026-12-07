@@ -1,9 +1,9 @@
 import { Editor, getSchema } from "@tiptap/core"
 import Collaboration from "@tiptap/extension-collaboration"
-import { prosemirrorJSONToYDoc } from "@tiptap/y-tiptap"
+import { prosemirrorJSONToYDoc, yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap"
 import { afterEach, describe, expect, it } from "vitest"
 import * as Y from "yjs"
-import { docPlainText } from "@personal/client"
+import { copyDocContent, docPlainText, fillFromBuiltIn } from "@personal/client"
 import { firstLine } from "@personal/client"
 import { applyTemplate } from "./apply-template"
 import { noteExtensions } from "./note-extensions"
@@ -50,6 +50,15 @@ describe("note templates", () => {
         expect(first!.type).toBe("paragraph")
         expect(blockText(first!)).toBe(TITLES[id])
         expect(rest.filter((b) => b.type === "heading").map(blockText)).toEqual(HEADINGS[id])
+      })
+
+      it("written straight into Yjs (the phone's way), reads back as the same note as through the editor", () => {
+        const viaEditor = prosemirrorJSONToYDoc(schema, content, "default")
+        const direct = new Y.Doc()
+        expect(fillFromBuiltIn(direct, content).ok).toBe(true)
+        const read = (d: Y.Doc) => yXmlFragmentToProseMirrorRootNode(d.getXmlFragment("default"), schema).toJSON() as unknown
+        expect(read(direct)).toEqual(read(viaEditor))
+        expect(read(direct)).toEqual(schema.nodeFromJSON(content).toJSON())
       })
 
       it("survives the trip through Yjs, and the note title comes out right", () => {
@@ -131,5 +140,30 @@ describe("applyTemplate", () => {
     const e = open(ydoc)
     expect(applyTemplate(e, templateById("blank"), now, LAGOS)).toBe(false)
     expect(docPlainText(ydoc)).toBe("")
+  })
+})
+
+describe("your own templates (R0-7)", () => {
+  it("a copied doc opens in the editor with the same content and formatting", () => {
+    const content = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Standup" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Blockers", marks: [{ type: "bold" }] }, { type: "text", text: " and help" }] },
+        { type: "taskList", content: [{ type: "taskItem", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "Ship it" }] }] }] },
+      ],
+    }
+    const template = prosemirrorJSONToYDoc(schema, content, "default")
+    const note = new Y.Doc()
+    copyDocContent(template, note)
+    const editor = new Editor({ element: document.createElement("div"), extensions: [...noteExtensions, Collaboration.configure({ document: note, field: "default" })] })
+    try {
+      // The editor adds an empty paragraph after a list (its trailing-node rule); the rest is the template.
+      const blocks = editor.getJSON().content ?? []
+      expect(blocks.slice(0, 3)).toEqual((schema.nodeFromJSON(content).toJSON() as { content: unknown[] }).content)
+      expect(blocks.slice(3)).toEqual([{ type: "paragraph" }])
+    } finally {
+      editor.destroy()
+    }
   })
 })

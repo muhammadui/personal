@@ -1,5 +1,5 @@
 import { Button, Sheet } from "@personal/ui"
-import { Copy, FileCode, FileDown, FileText, FolderInput, Hash, History, Lock, LockOpen, Presentation, Star, Trash2 } from "lucide-react"
+import { Copy, FileCode, FileDown, FileStack, FileText, FolderInput, Hash, History, Lock, LockOpen, Presentation, Star, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
 import type { Stored } from "@personal/client"
 import { editedLabel } from "@personal/client"
@@ -23,6 +23,8 @@ type Props = {
   onRemoveLock: () => void
   onDelete: () => void
   onToggleFavourite: () => void
+  /** "Save as template" (R0-7); not offered for locked notes or templates. */
+  onSaveTemplate: () => void
   /** Export as PDF through the print dialog, with the note as the editor shows it now. */
   onPdf: (doc: PmNode) => void
   /** Presentation mode, with the note as the editor shows it now. */
@@ -61,7 +63,7 @@ function Row({ icon, label, detail, danger = false, onClick }: { icon: ReactNode
 const ICON = { size: 20, strokeWidth: 2, "aria-hidden": true } as const
 
 /** PhoneExport: the note's More menu. Export, copy, history, lock and delete. */
-export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, folderLabel, onMove, onTags, onHistory, onLock, onRemoveLock, onDelete, onToggleFavourite, onPdf, onPresent }: Props) {
+export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, folderLabel, onMove, onTags, onHistory, onLock, onRemoveLock, onDelete, onToggleFavourite, onSaveTemplate, onPdf, onPresent }: Props) {
   const { showToast } = useToast()
   const title = note.title || "Untitled"
   const json = (): PmNode | null => (api ? (api.editor.getJSON() as PmNode) : null)
@@ -136,13 +138,14 @@ export function NoteActionsSheet({ open, onClose, note, api, now, timeZone, fold
           }}
         />
         {note.locked ? null : <Row icon={<History {...ICON} />} label="Version history" detail="See and restore earlier versions" onClick={onHistory} />}
+        {note.locked || note.is_template ? null : <Row icon={<FileStack {...ICON} />} label="Save as template" detail="Start new notes from a copy of this one" onClick={onSaveTemplate} />}
         <Row
           icon={<Star {...ICON} />}
           label={note.favourite ? "Remove from favourites" : "Add to favourites"}
           detail={note.favourite ? "It stays in your notes" : "Find it faster later"}
           onClick={onToggleFavourite}
         />
-        {note.locked ? (
+        {note.is_template ? null : note.locked ? (
           <Row icon={<LockOpen {...ICON} />} label="Remove lock" detail="Anyone using this device can read it" onClick={onRemoveLock} />
         ) : (
           <Row icon={<Lock {...ICON} />} label="Lock this note" detail="Hide it behind your PIN" onClick={onLock} />

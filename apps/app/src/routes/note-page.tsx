@@ -2,7 +2,7 @@ import { Button, Card, Dialog, EmptyState, IconButton, SectionLabel, SyncStatus 
 import { useNavigate, useParams } from "@tanstack/react-router"
 import { Bell, ChevronLeft, FileText, Hash, Lock, MoreHorizontal, Pin, PinOff } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
-import { activeReminderFor, cancelReminder, folderPath, isNotebook, isOpenableNote, lockNote, moveNoteToFolder, removeLock, setReminder, tagsForNote, unlockedKey, WEB_NOTE_KINDS, type Stored } from "@personal/client"
+import { activeReminderFor, cancelReminder, folderPath, isNotebook, isOpenableNote, lockNote, moveNoteToFolder, removeLock, saveAsTemplate, setReminder, tagsForNote, unlockedKey, WEB_NOTE_KINDS, type Stored } from "@personal/client"
 import { useStore } from "../data/session"
 import { useLiveQuery } from "../data/use-live-query"
 import { FolderPickerSheet } from "../ui/folders/folder-picker-sheet"
@@ -19,6 +19,7 @@ import { NoteEditor } from "../ui/notes/note-editor"
 import type { PmNode } from "../ui/notes/note-markdown"
 import { useNotePrint } from "../ui/notes/note-print"
 import { PresentationMode } from "../ui/notes/presentation-mode"
+import { TemplateNameSheet } from "../ui/notes/template-name-sheet"
 import { VersionHistory } from "../ui/notes/version-history"
 import { DueSheet } from "../ui/reminders/due-sheet"
 import { emitUi } from "../ui/shell/events"
@@ -50,6 +51,7 @@ export function NotePage() {
   const [presentDoc, setPresentDoc] = useState<PmNode | null>(null)
   const [moving, setMoving] = useState(false)
   const [tagging, setTagging] = useState(false)
+  const [savingTemplate, setSavingTemplate] = useState(false)
   const { folders } = useFolders()
   const [api, setApi] = useState<NoteApi | null>(null)
   /** The note key while a locked note is open. Forgotten when the app is hidden. */
@@ -269,6 +271,10 @@ export function NotePage() {
           setMenu(false)
           setUnlockConfirm(true)
         }}
+        onSaveTemplate={() => {
+          setMenu(false)
+          setSavingTemplate(true)
+        }}
         onToggleFavourite={() => {
           void store.update("notes", note.id, { favourite: !note.favourite })
           setMenu(false)
@@ -302,6 +308,20 @@ export function NotePage() {
       />
       {tagging ? <TagPickerSheet open onClose={() => setTagging(false)} kind="note" itemId={note.id} /> : null}
       <LockSheet open={locking} onClose={() => setLocking(false)} onLock={lock} />
+      <TemplateNameSheet
+        open={savingTemplate}
+        onClose={() => setSavingTemplate(false)}
+        title="Save as template"
+        initial={note.title || "My template"}
+        submitLabel="Save template"
+        onSubmit={async (name) => {
+          // Every typed change is in the log before the copy is made.
+          await api?.flush()
+          const saved = await saveAsTemplate(store, note.id, name)
+          setSavingTemplate(false)
+          showToast({ message: saved.ok ? `Saved "${name}" as a template` : saved.message })
+        }}
+      />
       <VersionHistory open={history} onClose={() => setHistory(false)} store={store} noteId={note.id} title={note.title} doc={api?.doc ?? null} timeZone={timeZone} />
       <Dialog
         open={unlockConfirm}

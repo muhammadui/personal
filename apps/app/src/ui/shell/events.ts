@@ -3,6 +3,9 @@ export type UiEvent =
   // Stable contract: the desktop shell dispatches { type: "quick-add" } for its global shortcut
   // and tray item (apps/desktop/src-tauri/src/site.rs, QUICK_ADD_SCRIPT). Do not rename.
   | { type: "quick-add"; kind?: "task" | "note" | "reminder" }
+  // Stable contract: the desktop shell dispatches { type: "new-note" } for its quick-note shortcut
+  // and tray item (apps/desktop/src-tauri/src/site.rs, NEW_NOTE_SCRIPT). Do not rename.
+  | { type: "new-note" }
   | { type: "session-expired" }
   | { type: "verify-email" }
   | { type: "notify-prompt"; title: string; fireAt: string }

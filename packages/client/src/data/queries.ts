@@ -1,5 +1,6 @@
 import { utcToZoned, zonedToUtc } from "@personal/core"
 import type { PersonalDb, Stored } from "./db"
+import { isListedNote } from "./templates"
 
 /** Plain async selectors over the local database; wrap them in useLiveQuery in screens. */
 
@@ -73,8 +74,9 @@ export async function subtasks(db: PersonalDb, parentId: string) {
   return (await db.tasks.where("parent_id").equals(parentId).toArray()).filter(alive).sort((a, b) => a.sort_order - b.sort_order)
 }
 
+/** Live notes, pinned first then newest. Templates (R0-7) are not listed. */
 export async function notesList(db: PersonalDb) {
-  const all = (await db.notes.toArray()).filter(alive)
+  const all = (await db.notes.toArray()).filter(isListedNote)
   return all.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at))
 }
 

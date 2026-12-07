@@ -1,0 +1,129 @@
+name: Daily backup
+
+# R0-4: every night, dump the production database, encrypt the dump to the owner's backup public
+# key and store it as a release asset in the PRIVATE backups repo, then delete old backups
+# (30 daily + the last of each month for 12 months). Restoring: docs/backup.md.
+#
+# Secrets (repository secrets of this repo, docs/backup.md "One-time setup"):
+#   BACKUP_DATABASE_URL  direct (not pooled) Neon connection string of the read-only backup role
+#   BACKUP_PUBLIC_KEY    the backup key's PUBLIC half (gpg --armor --export). The private half is
+#                        never on GitHub, so nothing here can read a backup.
+#   BACKUP_REPO          owner/name of the private backups repo, e.g. muhammadui/personal-backups
+#   BACKUP_REPO_TOKEN    fine-grained token: that repo only, Contents read and write
+# Until none of them is set the job does nothing; if only some are set it fails.
+on:
+  schedule:
+    # 02:17 UTC (03:17 in Lagos): quiet hours, and off the busy top of the hour on GitHub.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check setup
+        id: setup
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PUBLIC_KEY: ${{ secrets.BACKUP_PUBLIC_KEY }}
+          REPO: ${{ secrets.BACKUP_REPO }}
+          TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+        run: |
+          missing=()
+          [ -n "$DATABASE_URL" ] || missing+=(BACKUP_DATABASE_URL)
+          [ -n "$PUBLIC_KEY" ] || missing+=(BACKUP_PUBLIC_KEY)
+          [ -n "$REPO" ] || missing+=(BACKUP_REPO)
+          [ -n "$TOKEN" ] || missing+=(BACKUP_REPO_TOKEN)
+          if [ "${#missing[@]}" -eq 4 ]; then
+            echo "::warning::Backups are not set up yet (docs/backup.md, One-time setup). Nothing was backed up."
+            echo "ready=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing secrets: ${missing[*]} (docs/backup.md, One-time setup)"
+            exit 1
+          fi
+          echo "ready=true" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          node-version: 24
+
+      - name: Install pg_dump for the server's version
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          # pg_dump must be at least the server's major version; the runner's own client may be older.
+          major="$(psql "$DATABASE_URL" --no-psqlrc -tAc "SELECT current_setting('server_version_num')::int / 10000")"
+          echo "Server is PostgreSQL $major"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common gnupg
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq "postgresql-client-$major"
+          echo "/usr/lib/postgresql/$major/bin" >>"$GITHUB_PATH"
+
+      - name: Check the backup role can read every row
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          # Row-level security is forced on user tables, so the role must bypass it, or pg_dump stops
+          # (it never writes a backup with rows missing).
+          bypass="$(psql "$DATABASE_URL" --no-psqlrc -tAc "SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname = current_user")"
+          if [ "$bypass" != "t" ]; then
+            echo "::error::The backup role cannot bypass row-level security (docs/backup.md, step 2)."
+            exit 1
+          fi
+
+      - name: Dump and encrypt
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PUBLIC_KEY: ${{ secrets.BACKUP_PUBLIC_KEY }}
+        run: |
+          echo "BACKUP_DATE=$(date -u +%Y-%m-%d)" >>"$GITHUB_ENV"
+          umask 077
+          printf '%s\n' "$PUBLIC_KEY" >"$RUNNER_TEMP/backup-public.asc"
+          BACKUP_NAME="personal-$(date -u +%Y-%m-%d)" apps/api/scripts/backup/backup.sh "$DATABASE_URL" "$RUNNER_TEMP/backup-public.asc" "$RUNNER_TEMP/backup"
+
+      - name: Store in the backups repo
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          REPO: ${{ secrets.BACKUP_REPO }}
+        run: |
+          tag="backup-$BACKUP_DATE"
+          files=("$RUNNER_TEMP/backup/personal-$BACKUP_DATE.dump.gpg" "$RUNNER_TEMP/backup/personal-$BACKUP_DATE.dump.gpg.sha256")
+          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+            # A second run on the same day replaces that day's files.
+            gh release upload "$tag" "${files[@]}" --repo "$REPO" --clobber
+          else
+            gh release create "$tag" "${files[@]}" --repo "$REPO" --title "Backup $BACKUP_DATE" \
+              --notes "Encrypted database backup. Restore with apps/api/scripts/backup/restore.sh (docs/backup.md)."
+          fi
+
+      - name: Delete old backups
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          REPO: ${{ secrets.BACKUP_REPO }}
+        run: |
+          gh release list --repo "$REPO" --limit 1000 --json tagName --jq '.[].tagName' \
+            | node apps/api/scripts/backup/retention.ts "$BACKUP_DATE" \
+            | while read -r tag; do
+                echo "Deleting $tag"
+                gh release delete "$tag" --repo "$REPO" --cleanup-tag --yes
+              done

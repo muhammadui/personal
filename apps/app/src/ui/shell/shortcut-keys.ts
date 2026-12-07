@@ -14,7 +14,7 @@ export type ShortcutAction =
   | "go-notes"
   | "go-settings"
 
-export type KeyLike = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }
+export type KeyLike = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }
 
 export type ShortcutContext = {
   /** Focus is in a text field or the note editor. */
@@ -37,6 +37,9 @@ export function matchShortcut(e: KeyLike, ctx: ShortcutContext): ShortcutResult 
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
   const none = { action: null, pendingG: false }
 
+  // Quick note (R0-6): ⌥⌘N / Ctrl+Alt+N works even while typing, and in a browser tab, which keeps
+  // ⌘N / Ctrl+N for a new window. Matched on the physical key: ⌥N types "˜" on a Mac.
+  if (mod && e.altKey && !e.shiftKey && (e.code === "KeyN" || key === "n")) return ctx.overlay ? none : { action: "new-note", pendingG: false }
   if (mod && !e.altKey) {
     // ⌘K works everywhere, even while typing or with the palette open (it toggles).
     if (key === "k" && !e.shiftKey) return { action: "palette", pendingG: false }

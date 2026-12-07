@@ -16,6 +16,7 @@ Personal is an offline-first notes and todo app for the web (installable PWA). E
 | `design/README.md` | Before any UI work: tokens, components, motion, approved screens |
 | `desktop.md` | You touch the desktop shell (`apps/desktop`) or the `window.personalDesktop` hooks |
 | `desktop-releasing.md` | You set up or run desktop releases and the self-updater |
+| `backup.md` | You set up, check or restore the nightly database backup |
 | `push-field-test.md` | Testing reminder notifications by hand on real devices |
 | `decisions.md` | Before reversing or questioning any technical choice |
 | `tasks/phase-0.md` | You are picking the next task |
