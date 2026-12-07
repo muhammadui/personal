@@ -3,6 +3,7 @@ import { Stack } from "expo-router"
 import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
 import { useEffect } from "react"
+import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { NativeReminders } from "../reminders/native-reminders"
 import { SessionProvider } from "../session/session-provider"
 import { fontAssets } from "../theme/fonts"
@@ -25,6 +26,8 @@ export default function RootLayout() {
   if (!loaded && !error) return null
 
   return (
+    // Gesture handler (the notebook canvas's touches and stylus) needs its root at the top.
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <SessionProvider>
       <NativeReminders />
       <StatusBar style={theme.scheme === "dark" ? "light" : "dark"} />
@@ -35,5 +38,6 @@ export default function RootLayout() {
         }}
       />
     </SessionProvider>
+    </GestureHandlerRootView>
   )
 }

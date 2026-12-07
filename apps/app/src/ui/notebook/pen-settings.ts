@@ -15,7 +15,7 @@ let current: PenState | null = null
 
 function read(): PenState {
   if (current) return current
-  let stored: unknown = {}
+  let stored: unknown
   try {
     stored = JSON.parse(localStorage.getItem(KEY) ?? "{}")
   } catch {
