@@ -30,7 +30,8 @@
         {
           "defaultChannel": "reminders"
         }
-      ]
+      ],
+      "./plugins/with-app-shortcuts"
     ],
     "experiments": {
       "typedRoutes": false
