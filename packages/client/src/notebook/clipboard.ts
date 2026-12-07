@@ -1,4 +1,4 @@
-import type { Clip } from "@personal/client"
+import type { Clip } from "./page-doc"
 
 /**
  * The notebook clipboard (lasso Copy / Paste): kept in memory on this device only, so a copy can
