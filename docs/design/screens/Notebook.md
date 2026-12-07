@@ -64,6 +64,14 @@ The locked-note screen (PhoneLocked), worded "notebook". Unlocking runs the plai
 ## Presentation
 The text-note presentation frame: one page at a time, as large as fits, page dots or "3 / 20", arrows, swipe, Esc.
 
+## On the phone
+The same screen in native components (Skia canvas), with these differences:
+- The pen toolbar is one scrolling row above the page; the page strip is a row of thumbnails under the page, with the Bookmarks chip and the Add page tile.
+- Typing into a sticky note or text box uses a bar docked above the keyboard; the text appears on the page as you type. Done closes it.
+- Pages move with Move earlier / later in Page options; there is no drag in the strip.
+- Export to PDF, Present, Lock and Remove lock are web only. A notebook locked on the web opens on the phone with its PIN.
+- A whiteboard has zoom buttons (out, in, Show everything) at the bottom right.
+
 ## Motion
 Only existing recipes: press scale on buttons, the sheet recipe, the page-change cross-fade in presentation, the swatch spring, and a fade for the selection bar. Nothing animates while drawing, moving or zooming.
 

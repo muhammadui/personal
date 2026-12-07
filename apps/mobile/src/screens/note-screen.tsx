@@ -9,12 +9,14 @@ import {
   templateById,
   editedLabel,
   folderPath,
+  isNotebook,
   isOpenableNote,
-  TEXT_NOTE_KINDS,
+  PHONE_NOTE_KINDS,
   moveNoteToFolder,
   setReminder,
   tagsForNote,
   unlockedKey,
+  unlockNotebook,
   type Stored,
   type TemplateId,
 } from "@personal/client"
@@ -28,6 +30,7 @@ import { useLiveQuery } from "../data/use-live-query"
 import { FormatBar } from "../editor/format-bar"
 import { NoteWebEditor, type NoteWebEditorHandle } from "../editor/note-web-editor"
 import { useNoteDoc } from "../editor/use-note-doc"
+import { NotebookScreen } from "../notebook/notebook-screen"
 import { LockedNoteScreen } from "../notes/locked-note-screen"
 import { TemplateSheet } from "../notes/template-sheet"
 import { DueSheet } from "../pickers/due-sheet"
@@ -64,7 +67,7 @@ export function NoteScreen({ noteId }: { noteId: string }) {
   }, [])
 
   useEffect(() => {
-    if (note && !note.deleted_at && isOpenableNote(note, TEXT_NOTE_KINDS)) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
+    if (note && !note.deleted_at && isOpenableNote(note, PHONE_NOTE_KINDS)) void store.update("notes", note.id, { last_opened_at: new Date().toISOString() })
     // Only when a note is opened, not on every change to it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, note?.id])
@@ -79,8 +82,8 @@ export function NoteScreen({ noteId }: { noteId: string }) {
       </Screen>
     )
   }
-  // A kind of note from a newer version of the app (e.g. a notebook): not opened here.
-  if (!isOpenableNote(note, TEXT_NOTE_KINDS)) {
+  // A kind of note from a newer version of the app: not opened here.
+  if (!isOpenableNote(note, PHONE_NOTE_KINDS)) {
     return (
       <Screen header={<BackHeader label="Notes" />}>
         <EmptyState icon={(c) => <FileText size={24} strokeWidth={2} color={c} />} title={note.title || "Untitled"}>
@@ -89,7 +92,12 @@ export function NoteScreen({ noteId }: { noteId: string }) {
       </Screen>
     )
   }
-  if (note.locked && !key) return <LockedNoteScreen note={note} onUnlock={setKey} onBack={back} />
+  const book = isNotebook(note)
+  if (note.locked && !key) {
+    const noun = note.kind === "whiteboard" ? "whiteboard" : book ? "notebook" : "note"
+    return <LockedNoteScreen note={note} onUnlock={setKey} onBack={back} noun={noun} {...(book ? { unlock: (n: Stored<"notes">, pin: string) => unlockNotebook(store, n, pin) } : {})} />
+  }
+  if (book) return <NotebookScreen note={note} cryptoKey={note.locked ? key : undefined} onBack={back} />
   return <NoteEditorScreen note={note} cryptoKey={note.locked ? key : undefined} onBack={back} />
 }
 

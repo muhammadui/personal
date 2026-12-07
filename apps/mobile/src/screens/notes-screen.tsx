@@ -12,12 +12,13 @@ import {
   type Stored,
 } from "@personal/client"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { ChevronLeft, FileText, Folder, FolderPlus, Hash, Plus, Search, Trash2 } from "lucide-react-native"
+import { BookOpen, ChevronLeft, FileText, Folder, FolderPlus, Hash, Plus, Search, Trash2 } from "lucide-react-native"
 import { useEffect, useState } from "react"
 import { ScrollView, Text, View } from "react-native"
 import { useFolders, useNoteTags, useNow, useTags, useTimeZone } from "../data/screen-hooks"
 import { useLiveQuery } from "../data/use-live-query"
 import { NameColourSheet } from "../lists/name-colour-sheet"
+import { NewNotebookSheet } from "../notebook/new-notebook-sheet"
 import { NoteCard } from "../notes/note-card"
 import { NoteRow } from "../notes/note-row"
 import { useSession } from "../session/session-provider"
@@ -53,6 +54,7 @@ export function NotesScreen() {
   const [query, setQuery] = useState("")
   const [pinnedOnly, setPinnedOnly] = useState(false)
   const [newFolder, setNewFolder] = useState(false)
+  const [newNotebook, setNewNotebook] = useState(false)
   const { tree, folders, loaded: foldersLoaded } = useFolders()
   const { tags, loaded: tagsLoaded } = useTags()
   const noteTags = useNoteTags()
@@ -120,6 +122,7 @@ export function NotesScreen() {
           </Text>
           {!folder && !tag ? <IconButton label="Trash" testID="open-trash" onPress={() => router.push("/trash")} icon={(c) => <Trash2 {...I} color={c} />} /> : null}
           {!tag ? <IconButton label={folder ? "New folder inside" : "New folder"} onPress={() => setNewFolder(true)} icon={(c) => <FolderPlus {...I} color={c} />} /> : null}
+          {!tag ? <IconButton label="New notebook" testID="new-notebook" onPress={() => setNewNotebook(true)} icon={(c) => <BookOpen {...I} color={c} />} /> : null}
           {!tag ? <IconButton label="New note" testID="new-note" onPress={() => void create()} icon={(c) => <Plus {...I} color={c} />} /> : null}
         </View>
       </FadeIn>
@@ -210,6 +213,7 @@ export function NotesScreen() {
           ) : null}
         </>
       ) : null}
+      <NewNotebookSheet open={newNotebook} onClose={() => setNewNotebook(false)} folderId={folder?.id ?? null} onCreated={(id) => router.push(`/note/${id}`)} />
       <NameColourSheet
         open={newFolder}
         onClose={() => setNewFolder(false)}

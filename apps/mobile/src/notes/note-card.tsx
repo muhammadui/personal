@@ -1,4 +1,4 @@
-import { editedLabel, firstLine, snippet, type Stored } from "@personal/client"
+import { editedLabel, firstLine, isNotebook, snippet, type Stored } from "@personal/client"
 import { useRouter } from "expo-router"
 import { Lock, Pin, Star } from "lucide-react-native"
 import { Pressable, Text, View } from "react-native"
@@ -22,10 +22,13 @@ export function NoteCard({ note, now, timeZone, folder, tags }: Props) {
   const onBrand = locked || note.colour === "blue" || note.colour === "navy"
   const ink = onBrand ? t.color.inkOnBrand : t.color.ink
   const soft = onBrand ? t.color.brandLavender : t.color.inkMuted
-  const title = locked ? note.title || "Locked note" : note.title || firstLine(note.plain_text ?? "") || "Untitled"
+  const book = isNotebook(note)
+  const whiteboard = note.kind === "whiteboard"
+  const noun = whiteboard ? "whiteboard" : book ? "notebook" : "note"
+  const title = locked ? note.title || `Locked ${noun}` : note.title || (book ? `Untitled ${noun}` : firstLine(note.plain_text ?? "") || "Untitled")
   const tagLine = (tags ?? []).map((x) => `#${x.name}`).join(" ")
   const meta = locked ? "Locked · unlock with PIN" : tagLine ? `${editedLabel(note.updated_at, now, timeZone)} · ${tagLine}` : editedLabel(note.updated_at, now, timeZone)
-  const preview = locked ? "" : snippet(note.plain_text ?? "", 220)
+  const preview = locked ? "" : book ? (whiteboard ? "Whiteboard" : "Notebook") : snippet(note.plain_text ?? "", 220)
   return (
     <Pressable
       accessibilityRole="button"

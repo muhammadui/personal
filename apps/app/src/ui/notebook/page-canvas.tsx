@@ -8,6 +8,8 @@ import {
   deleteSelection,
   EMPTY_SELECTION,
   eraserHits,
+  getClipboard,
+  setClipboard,
   eraserRadiusUnits,
   eraseStrokes,
   hitItem,
@@ -55,7 +57,6 @@ import {
 import { inkColourIndex, UNITS_PER_PT, type Affine, type InkColourToken, type StrokeV1 } from "@personal/core"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import type * as Y from "yjs"
-import { getClipboard, setClipboard } from "./clipboard"
 import { inkFill, isDarkTheme, tokenReader } from "./ink-colours"
 import { itemLabel, type ItemBox } from "./item-draw"
 import { PageRenderer, rendererFor, shapePath, type DrawStats, type Overrides, type PageLike } from "./page-renderer"
