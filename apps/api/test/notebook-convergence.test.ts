@@ -15,7 +15,14 @@ import {
   addPage,
   addStroke,
   compactPageDoc,
+  copySelection,
   createNotebook,
+  deleteSelection,
+  isEmptySelection,
+  pasteClip,
+  recolourSelection,
+  topItemZ,
+  transformSelection,
   createPageUndoManager,
   cutStroke,
   deleteItem,
@@ -240,6 +247,12 @@ type InkOp =
   | { k: "itemMove"; d: number; p: number; i: number; x: number }
   | { k: "itemDel"; d: number; p: number; i: number }
   | { k: "type"; d: number; p: number; i: number; at: number; text: string }
+  | { k: "sticky"; d: number; p: number; text: string; colour: number }
+  | { k: "itemResize"; d: number; p: number; i: number; w: number; h: number }
+  | { k: "itemColour"; d: number; p: number; i: number; colour: number }
+  | { k: "lasso"; d: number; p: number; s: number; n: number; it: number; dx: number; dy: number; scale: boolean }
+  | { k: "lassoDelete"; d: number; p: number; s: number; it: number }
+  | { k: "paste"; d: number; p: number; s: number; it: number; dx: number }
   | { k: "ocr"; d: number; p: number; text: string }
   | { k: "derive"; d: number; p: number }
   | { k: "undo"; d: number; p: number }
@@ -266,7 +279,16 @@ const inkCore = [
   fc.record({ k: fc.constant("type" as const), d, p, i, at: fc.nat(10), text: word }),
   fc.record({ k: fc.constantFrom("undo" as const, "redo" as const), d, p }),
   fc.record({ k: fc.constant("compact" as const), d, p }),
+  // R1-5..R1-8: sticky notes (move, resize, recolour, type, delete) and lasso moves, deletes and pastes.
+  fc.record({ k: fc.constant("sticky" as const), d, p, text: word, colour: fc.nat(4) }),
+  fc.record({ k: fc.constant("itemResize" as const), d, p, i, w: fc.integer({ min: -100, max: 6000 }), h: fc.integer({ min: 1, max: 6000 }) }),
+  fc.record({ k: fc.constant("itemColour" as const), d, p, i, colour: fc.nat(4) }),
+  fc.record({ k: fc.constant("lasso" as const), d, p, s: i, n: fc.nat(3), it: i, dx: fc.integer({ min: -800, max: 800 }), dy: fc.integer({ min: -800, max: 800 }), scale: fc.boolean() }),
+  fc.record({ k: fc.constant("lasso" as const), d, p, s: i, n: fc.nat(3), it: i, dx: fc.integer({ min: -800, max: 800 }), dy: fc.integer({ min: -800, max: 800 }), scale: fc.boolean() }),
+  fc.record({ k: fc.constant("lassoDelete" as const), d, p, s: i, it: i }),
+  fc.record({ k: fc.constant("paste" as const), d, p, s: i, it: i, dx: fc.integer({ min: -800, max: 800 }) }),
 ]
+const STICKY = ["note-sand", "note-mint", "note-lilac", "warn-tint", "danger-tint"]
 const netOps = [
   fc.record({ k: fc.constantFrom("offline" as const, "online" as const), d }),
   fc.record({ k: fc.constant("sync" as const), d, lose: fc.boolean() }),
@@ -371,6 +393,45 @@ async function runInkOp(s: Setup, op: InkOp): Promise<void> {
     case "type": {
       const k = pick(itemKeys(doc), op.i)
       if (k) editItemText(doc, k, op.at, op.text)
+      break
+    }
+    case "sticky":
+      addItem(doc, { t: "sticky", x: 0, y: 0, w: 3000, h: 3000, z: topItemZ(doc), layer: "under", text: op.text, colour: STICKY[op.colour]!, font_pt: 16 })
+      break
+    case "itemResize": {
+      const k = pick(itemKeys(doc), op.i)
+      if (k) updateItem(doc, k, { w: op.w, h: op.h })
+      break
+    }
+    case "itemColour": {
+      const k = pick(itemKeys(doc), op.i)
+      if (k) recolourSelection(doc, { strokes: [], items: [k] }, { item: STICKY[op.colour]! })
+      break
+    }
+    case "lasso": {
+      // A lasso picks a run of strokes and an item; the move (or resize) lands in one transaction.
+      const strokes = liveKeys(doc)
+      const start = strokes.length ? op.s % strokes.length : 0
+      const sel = { strokes: strokes.slice(start, start + op.n), items: [pick(itemKeys(doc), op.it)].filter((x): x is string => Boolean(x)) }
+      if (!isEmptySelection(sel)) transformSelection(doc, sel, op.scale ? [1.5, 0, 0, 1.5, op.dx, op.dy] : [1, 0, 0, 1, op.dx, op.dy], { scaleText: op.scale })
+      break
+    }
+    case "lassoDelete": {
+      const sel = { strokes: [pick(liveKeys(doc), op.s)].filter((x): x is string => Boolean(x)), items: [pick(itemKeys(doc), op.it)].filter((x): x is string => Boolean(x)) }
+      deleteSelection(doc, sel)
+      break
+    }
+    case "paste": {
+      const sel = { strokes: [pick(liveKeys(doc), op.s)].filter((x): x is string => Boolean(x)), items: [pick(itemKeys(doc), op.it)].filter((x): x is string => Boolean(x)) }
+      if (isEmptySelection(sel)) break
+      const before = [...(dev.everSeen.get(pageId) ?? [])]
+      const r = pasteClip(doc, copySelection(doc, sel), op.dx, 200)
+      if (r.ok) {
+        for (const key of r.value.strokes) {
+          s.t.added.add(`${pageId}|${key}`)
+          for (const x of before) s.t.seen.push([pageId, x, key])
+        }
+      }
       break
     }
     case "ocr":
