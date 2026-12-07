@@ -224,6 +224,12 @@ export function topItemZ(doc: Y.Doc): string {
 }
 
 /** Replace a text box's or sticky note's whole text with `next`, as the smallest edit (so concurrent typing elsewhere in it survives). */
+/** An item's text as it is in the doc right now (null when it has none). */
+export function itemText(doc: Y.Doc, key: string): string | null {
+  const text = pageMaps(doc).items.get(key)?.get("text")
+  return text instanceof Y.Text ? text.toString() : null
+}
+
 export function setItemText(doc: Y.Doc, key: string, next: string): void {
   const text = pageMaps(doc).items.get(key)?.get("text")
   if (!(text instanceof Y.Text)) return

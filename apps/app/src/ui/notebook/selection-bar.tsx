@@ -60,8 +60,10 @@ export function SelectionBar({ box, rewrapWidth, selection, items, bounds, onHan
   })
 
   const barH = 52
-  const above = box.y - barH - 8 >= 0
-  const barTop = above ? box.y - barH - 8 : Math.min(bounds.h - barH, box.y + box.h + 8)
+  // Kept clear of the selection, so a press on the selection never lands on the bar.
+  const gap = 14
+  const above = box.y - barH - gap >= 0
+  const barTop = above ? box.y - barH - gap : Math.min(bounds.h - barH, box.y + box.h + gap)
   const barLeft = Math.max(4, Math.min(box.x, bounds.w - 340))
 
   return (

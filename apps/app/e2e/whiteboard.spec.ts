@@ -82,10 +82,11 @@ test("whiteboards: a sticky note and a lasso move made offline merge, and the bo
   await tap(a, [0.75, 0.75])
   const note = a.getByRole("textbox", { name: "Sticky note text" })
   await expect(note).toBeFocused()
-  await note.fill("Buy milk")
+  // Typed key by key, as a person does (the field must keep up with fast typing).
+  await note.pressSequentially("Buy milk and bread")
   await note.press("Escape")
   await expect(canvas(a)).toHaveAttribute("data-items", "1")
-  await expect(itemList(a)).toContainText("Sticky note: Buy milk")
+  await expect(itemList(a)).toContainText("Sticky note: Buy milk and bread")
 
   // Phone lassoes the stroke and drags it down.
   await b.getByRole("button", { name: "Select", exact: true }).click()
@@ -111,7 +112,7 @@ test("whiteboards: a sticky note and a lasso move made offline merge, and the bo
   await goOnline(a)
   await goOnline(b)
   await expect(canvas(b)).toHaveAttribute("data-items", "1", { timeout: 20_000 })
-  await expect(itemList(b)).toContainText("Sticky note: Buy milk")
+  await expect(itemList(b)).toContainText("Sticky note: Buy milk and bread")
   await expect(canvas(a)).toHaveAttribute("data-patched", "1", { timeout: 20_000 })
   await expect(canvas(a)).toHaveAttribute("data-strokes", "1")
 

@@ -1,4 +1,4 @@
-import { ITEM_LINE_HEIGHT, setItemText, updateItem, type RenderItem } from "@personal/client"
+import { ITEM_LINE_HEIGHT, itemText, setItemText, updateItem, type RenderItem } from "@personal/client"
 import { UNITS_PER_PT } from "@personal/core"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type * as Y from "yjs"
@@ -24,14 +24,15 @@ export function TextEditor({ doc, item, cssPerPt, origin, onDone }: Props) {
   const [draft, setDraft] = useState(item.text ?? "")
   const written = useRef(item.text ?? "")
 
-  // Someone else typed in this item (another device): show it.
+  // Someone else typed in this item (another device): show it. The doc is read directly, since
+  // `item` is the canvas's last drawn snapshot and lags behind fast local typing.
   useEffect(() => {
-    const remote = item.text ?? ""
-    if (remote !== written.current) {
-      written.current = remote
-      setDraft(remote)
+    const live = itemText(doc, item.key) ?? ""
+    if (live !== written.current) {
+      written.current = live
+      setDraft(live)
     }
-  }, [item.text])
+  }, [doc, item.key, item.text])
 
   useEffect(() => {
     const el = ref.current

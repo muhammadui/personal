@@ -10,6 +10,7 @@ import {
   deleteItem,
   deleteSelection,
   deriveSearchText,
+  itemText,
   pageMaps,
   pageRenderModel,
   pasteClip,
@@ -65,6 +66,8 @@ describe("sticky notes and text boxes", () => {
     syncDocs(a, b)
     expect(pageRenderModel(a).items[0]!.text).toBe("big cat dog run")
     expect(pageRenderModel(b).items[0]!.text).toBe("big cat dog run")
+    expect(itemText(a, key)).toBe("big cat dog run")
+    expect(itemText(a, "missing")).toBeNull()
   })
 
   it("sizes never reach zero", () => {

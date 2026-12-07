@@ -417,7 +417,7 @@ select.input{appearance:auto;padding-right:10px}
 .nb-sel-handle{position:absolute;width:14px;height:14px;border-radius:var(--radius-xs);background:var(--surface);border:2px solid var(--brand-blue);touch-action:none;z-index:2}
 .nb-sel-handle::after{content:"";position:absolute;inset:-15px}
 .nb-sel-side{width:10px;height:28px;cursor:ew-resize}
-.nb-sel-bar{position:absolute;z-index:3;display:flex;align-items:center;gap:4px;padding:6px;max-width:calc(100% - 8px);overflow-x:auto}
+.nb-sel-bar{animation-name:p-fade;position:absolute;z-index:3;display:flex;align-items:center;gap:4px;padding:6px;max-width:calc(100% - 8px);overflow-x:auto}
 .nb-text-edit{position:absolute;z-index:3;margin:0;border:0;background:transparent;resize:none;overflow:hidden;outline:2px solid var(--brand-blue);outline-offset:2px;border-radius:var(--radius-sm)}
 .nb-text-edit::placeholder{color:var(--ink-faint)}
 .nb-zoom{position:absolute;right:12px;bottom:12px;z-index:2;display:flex;align-items:center;gap:2px;padding:4px}
